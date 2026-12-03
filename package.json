@@ -5,9 +5,12 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "build": "node scripts/build.mjs",
-    "check": "node --check second-mind.js && node --check second-mind-ui.js && node --check core.js && node --check app.js && node --check ai-search.js && node --check knowledge-graph.js && node --check netlify/functions/semantic-search.mjs"
+    "check": "node --check second-mind.js && node --check second-mind-ui.js && node --check core.js && node --check app.js && node --check ai-search.js && node --check knowledge-graph.js && node --check account.js && node --check import.js && node --check chat.js && node --check netlify/functions/semantic-search.mjs && node --check netlify/functions/auth.mjs && node --check netlify/functions/library.mjs && node --check netlify/functions/ai.mjs"
   },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
   }
 }

@@ -3,7 +3,8 @@ const dist = new URL('../dist/', import.meta.url);
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 // Allowlist only browser assets; do not publish server code, docs, tests or .env files.
-for (const file of ['index.html', 'styles.css', 'app.js', 'ai-search.js', 'core.js', 'knowledge-graph.js', 'second-mind.js', 'second-mind-ui.js']) {
+for (const file of ['index.html', 'styles.css', 'app.js', 'ai-search.js', 'core.js', 'knowledge-graph.js', 'second-mind.js', 'second-mind-ui.js',
+  'account.js', 'import.js', 'chat.js', 'sample-library.json']) {
   await copyFile(new URL(`../${file}`, import.meta.url), new URL(file, dist));
 }
-console.log('Built eight static assets. Server functions are deployed separately by Netlify.');
+console.log('Built twelve static assets. Server functions are deployed separately by Netlify.');

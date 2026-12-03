@@ -6,7 +6,7 @@ window.attachSemanticSearch = function ({ query, records, renderCard, root }) {
     <input id="query" name="query" value="${esc(query)}" maxlength="500" placeholder="What do you remember about the source?" required>
     <button type="submit">Search</button></form>
     <div class="search-controls"><div class="field"><label for="search-mode">Search mode</label>
-    <select id="search-mode"><option value="word">Word match · on this device</option><option value="semantic">By meaning · OpenAI</option></select></div></div>
+    <select id="search-mode"><option value="word">Word match · on this device</option><option value="semantic">${window.HiveMindAccount?.user ? 'Smart search · by meaning' : 'By meaning · OpenAI'}</option></select></div></div>
     <section class="access-panel" id="ai-access" hidden><h2>Meaning-based search</h2>
     <p class="help">Your query, selected saved notes and project labels are sent to OpenAI through our server. URLs, source excerpts and Second Mind fields are not sent. This does not read or summarize articles.</p>
     <div class="field"><label for="reviewer-code">Reviewer demo access code — not an OpenAI API key</label><input id="reviewer-code" type="password" autocomplete="off" minlength="32" maxlength="256"></div>
@@ -28,6 +28,7 @@ window.attachSemanticSearch = function ({ query, records, renderCard, root }) {
     sequence++; controller?.abort(); controller = null; button.disabled = false;
     results.replaceChildren(); status.textContent = message;
   }
+  const signedIn = !!window.HiveMindAccount?.user;
   const globalInput = document.getElementById('global-query');
   if (globalInput) globalInput.value = query;
   const onEdit = () => { if (globalInput) globalInput.value = input.value; invalidate('Query changed. Search again to see current results.'); };
@@ -35,7 +36,7 @@ window.attachSemanticSearch = function ({ query, records, renderCard, root }) {
   input.addEventListener('input', onEdit); globalInput?.addEventListener('input', onGlobalEdit);
   mode.addEventListener('change', () => {
     invalidate('Search mode changed. Submit your query to continue.');
-    access.hidden = mode.value !== 'semantic'; consent.checked = false;
+    access.hidden = signedIn || mode.value !== 'semantic'; consent.checked = false;
     button.textContent = mode.value === 'semantic' ? 'Search by meaning' : 'Search';
     root.querySelector('#search-help').textContent = mode.value === 'semantic'
       ? 'Results will be ranked against the selected saved context. Similarity is not proof of an article claim.'
@@ -63,6 +64,7 @@ window.attachSemanticSearch = function ({ query, records, renderCard, root }) {
     try { history.replaceState(null, '', `#search/${encodeURIComponent(q)}`); } catch { /* isolated test hosts may disallow history */ }
     const globalQuery = document.getElementById('global-query'); if (globalQuery) globalQuery.value = q;
     if (mode.value === 'word') { wordSearch(q); return; }
+    if (signedIn) { await accountSearch(q); return; }
     const codeInput = root.querySelector('#reviewer-code'), code = codeInput.value.trim();
     if (/^sk-/i.test(code)) { status.textContent = 'Do not enter an OpenAI API key here. Use the separate reviewer code.'; codeInput.value = ''; return; }
     if (code.length < 32 || code.length > 256) { status.textContent = 'Enter the separate reviewer access code (32–256 characters).'; codeInput.focus(); return; }
@@ -105,8 +107,36 @@ window.attachSemanticSearch = function ({ query, records, renderCard, root }) {
       if (ticket === sequence && !disposed) { button.disabled = false; controller = null; }
     }
   }
+  /** Signed-in search: the server reads the saved library, so there is no access code or source picker. */
+  async function accountSearch(q) {
+    const ticket = sequence;
+    button.disabled = true; status.textContent = 'Searching by meaning…';
+    try {
+      const result = await window.HiveMindAccount.request('/api/ai/search', { method: 'POST', body: { query: q } });
+      if (!result.ok) throw new Error(result.data?.error || 'AI search unavailable. Choose Word match.');
+      if (disposed || ticket !== sequence || !root.isConnected) return;
+      const byId = new Map(records.map(r => [r.id, r])), shown = new Set(), cards = [];
+      for (const match of result.data.matches || []) {
+        const r = byId.get(match.id); if (!r || shown.has(r.id)) continue;
+        shown.add(r.id); cards.push(renderCard(r, `Meaning match. Your note: “${r.whySaved}” Project: “${r.project || 'Unassigned'}”.`));
+      }
+      const semanticCount = cards.length;
+      for (const { record, evidence } of C.wordMatches(q, records)) {
+        if (shown.has(record.id)) continue;
+        cards.push(renderCard(record, `Word match: ${evidence.map(e => `${e.field} contains ${e.terms.join(', ')}`).join('; ')}.`));
+      }
+      results.innerHTML = cards.length ? cards.join('') : '<div class="empty"><h2>Nothing matched</h2><p>Try describing the idea, feeling or topic differently. If you just imported sources, give search a moment and try again.</p></div>';
+      status.textContent = `${semanticCount} by meaning, ${cards.length - semanticCount} more by word match for “${q}”. AI ranks your saved notes, titles and tags; it does not read full articles.`;
+    } catch (error) {
+      if (!disposed && ticket === sequence && root.isConnected) { results.replaceChildren(); status.textContent = error.message; }
+    } finally { if (ticket === sequence && !disposed) button.disabled = false; }
+  }
   form.addEventListener('submit', submit); count();
-  if (query.trim() && !C.queryIssue(query)) wordSearch(query.trim());
+  if (signedIn) {
+    mode.value = 'semantic'; access.hidden = true;
+    root.querySelector('#search-help').textContent = 'Smart search compares your question with the meaning of your saved notes, titles and tags. Word match searches exact words on this device only.';
+  }
+  if (query.trim() && !C.queryIssue(query)) { if (signedIn) accountSearch(query.trim()); else wordSearch(query.trim()); }
   else status.textContent = 'Enter a remembered phrase to search your saved research.';
   return () => { disposed = true; sequence++; controller?.abort(); globalInput?.removeEventListener('input', onGlobalEdit); root.querySelector('#reviewer-code').value = ''; };
 };

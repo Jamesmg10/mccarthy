@@ -47,8 +47,9 @@
   function writeLibrary(storage, records, expectedRaw) {
     if (storage.getItem(KEY) !== expectedRaw) throw new Error('Your library changed in another tab. Reload and try again; this form has not been saved.');
     storage.setItem(KEY, JSON.stringify(records));
+    root.HiveMindAccount?.queueSync();
   }
-  const tokens = s => [...new Set(String(s || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [])].filter(w => !['the','this','that','with','from','about','saved','piece','article','because','ways'].includes(w));
+  const tokens = s => [...new Set(String(s || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [])].filter(w => !['the','this','that','with','from','about','saved','piece','article','because','ways','and','for','are','was','you','your','not','but','how','what','into'].includes(w));
   function wordMatches(query, records) {
     const terms = tokens(query);
     return records.map(record => {

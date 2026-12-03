@@ -1,4 +1,29 @@
-# Part 4a prototype — OpenAI retrieval groundwork
+# Prototype status
+
+## Part 4b additions (accounts, AI, graph)
+
+Implemented and covered by offline tests with a fake AI provider and in-memory storage:
+accounts and per-user persistence, sample/bookmark/CSV/JSON import, one-link save with AI
+drafts, signed-in AI search, the chat sidebar, and the force-directed graph with
+AI-suggested links. Browser behavior was exercised manually against a local harness.
+
+NOT yet verified: a live Netlify deploy, Netlify Blobs in production, real OpenAI output
+quality, cost per user, and an independent reviewer session. The sections below describe
+the earlier reviewer-code pilot, which is still present at `/api/search`.
+
+### Hosted acceptance for 4b — NOT EXECUTED
+
+1. Set `SESSION_SECRET` and `OPENAI_API_KEY` on Netlify and redeploy.
+2. Sign up, load the sample library, and confirm all 36 sources appear.
+3. Open the graph; confirm collection, shared-tag and AI-suggested links render and that Discover lists real items.
+4. Search "memory and rest" and confirm sleep-related sources rank near the top.
+5. Ask the chat sidebar a question; confirm citations open the right sources and an unrelated question is declined.
+6. Save one real link with "Fill in the rest for me"; confirm the draft is editable and labeled AI-generated.
+7. Log out, log back in (and again on another device); confirm every bookmark is still there.
+8. Create a second account; confirm it sees none of the first account's data.
+9. Record actual token usage and cost; adjust `AI_DAILY_TOKENS` and the similarity cutoffs.
+
+# Part 4a prototype — OpenAI retrieval groundwork (original pilot)
 
 ## Implemented code versus verification
 

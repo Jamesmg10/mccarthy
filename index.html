@@ -9,6 +9,9 @@
   <script src="./core.js" defer></script>
   <script src="./second-mind.js" defer></script>
   <script src="./second-mind-ui.js" defer></script>
+  <script src="./account.js" defer></script>
+  <script src="./import.js" defer></script>
+  <script src="./chat.js" defer></script>
   <script src="./ai-search.js" defer></script>
   <script src="./knowledge-graph.js" defer></script>
   <script src="./app.js" defer></script>
@@ -18,7 +21,8 @@
   <header class="topbar">
     <a class="brand" href="#library"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M10 3 19 8v10l-9 5-9-5V8Zm12 6 9 5v10l-9 5-9-5V14Z"/></svg>HiveMind</a>
     <form id="global-search" role="search"><label class="sr" for="global-query">Search My Library</label><input id="global-query" name="query" maxlength="500" placeholder="Search your library by remembered context…" required><button class="secondary" type="submit">Search</button></form>
-    <span class="prototype-label">Workspace preview</span>
+    <button type="button" id="chat-toggle" class="secondary" aria-controls="chat-panel" aria-expanded="false">Ask AI</button>
+    <div id="account-slot" class="account-slot"></div>
   </header>
   <div class="workspace">
     <aside class="sidebar">
@@ -27,8 +31,9 @@
         <a href="#library" data-nav="library"><span aria-hidden="true">▤</span> My Library</a>
         <a href="#search/" data-nav="search"><span aria-hidden="true">⌕</span> Search</a>
         <a href="#graph" data-nav="graph"><span aria-hidden="true">◇</span> Knowledge Graph</a>
+        <a href="#import" data-nav="import"><span aria-hidden="true">⇩</span> Import</a>
       </nav>
-      <p class="nav-label">SECOND MIND</p>
+      <details class="advanced-nav"><summary class="nav-label">ORGANIZE (ADVANCED)</summary>
       <nav aria-label="Second Mind organization">
         <a href="#mind" data-nav="mind">Overview</a>
         <a href="#mind/inbox" data-mind="inbox">Inbox</a>
@@ -37,14 +42,15 @@
         <a href="#mind/resources" data-mind="resources">Resources</a>
         <a href="#mind/archives" data-mind="archives">Archives</a>
         <a href="#mind/express" data-mind="express">Write a brief</a>
-      </nav>
+      </nav></details>
       <a class="button save-shortcut" href="#save">+ Save Source</a>
-      <div class="sidebar-note"><strong>Research, kept in context.</strong><p>Your library is saved in this browser. Organize with PARA and write your own takeaways. Graph connections use saved fields—not browsing history.</p></div>
+      <div class="sidebar-note"><strong>Research, kept in context.</strong><p>Save links, then search, chat and explore connections. Log in to keep your library on every device.</p></div>
     </aside>
     <div class="main-column">
       <main id="app" tabindex="-1"></main>
-      <footer>A McCarthy project. Prototype only. Records are saved in this browser. Optional AI search sends your notes, project labels and query to OpenAI with consent. Do not use sensitive data.</footer>
+      <footer>A McCarthy project. Prototype only. Signed-in AI features send your notes, titles, tags and questions, and the text of links you ask us to read, to OpenAI through our server. Do not use sensitive data.</footer>
     </div>
   </div>
+  <aside id="chat-panel" class="chat-panel" aria-label="AI chat" hidden></aside>
 </body>
 </html>

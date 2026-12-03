@@ -9,7 +9,7 @@
   const openLink = (r,cls='secondary') => `<a class="button ${cls}" href="${esc(C.safeURL(r.url))}" target="_blank" rel="noopener noreferrer">Open Original ↗</a>`;
   function card(r,evidence='') {
     return `<article class="card"><div class="eyebrow">${esc(r.project || 'Unassigned project')}</div><h2><a href="${href(r.id)}">${esc(r.title)}</a></h2>
-      <p class="source-domain">${esc(domain(r.url))} · Saved ${esc(date(r.createdAt))}</p><p class="memory-badge">${esc(window.HiveMindSecondMind.label(r))}</p><p class="original-note">${esc(r.whySaved)}</p>
+      <p class="source-domain">${esc(domain(r.url))} · Saved ${esc(date(r.createdAt))}</p>${window.HiveMindSecondMind.label(r) === 'Inbox' ? '' : `<p class="memory-badge">${esc(window.HiveMindSecondMind.label(r))}</p>`}<p class="original-note">${esc(r.whySaved)}</p>
       ${evidence ? `<div class="evidence"><strong>Why this matches</strong><p>${esc(evidence)}</p></div>` : ''}
       <div class="actions"><a class="button secondary" href="${href(r.id)}">View details</a>${openLink(r)}</div></article>`;
   }
@@ -17,13 +17,13 @@
     return `<div class="page-head"><div><p class="eyebrow">YOUR RESEARCH WORKSPACE</p><h1>${title}</h1><p>${description}</p></div>${action ? '<a class="button" href="#save">+ Save Source</a>' : ''}</div>`;
   }
   function library(records) {
-    app.innerHTML = head('My Library','Keep the source. Remember why it mattered.') +
-      `<div class="toolbar"><p class="stats">${records.length} saved source${records.length === 1 ? '' : 's'} · On this device</p><div class="field"><label for="library-project">Filter by project</label><select id="library-project"><option value="">All projects</option>${[...new Set(records.map(r => r.project || '').filter(Boolean))].sort().map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div></div><div id="library-results"></div>`;
+    app.innerHTML = (savedNotice ? `<p class="notice" role="status">${esc(savedNotice)}</p>` : '') + head('My Library','Keep the source. Remember why it mattered.') +
+      `<div class="toolbar"><p class="stats">${records.length} saved source${records.length === 1 ? '' : 's'} · ${window.HiveMindAccount?.user ? 'Saved to your account' : 'On this device'}</p><div class="field"><label for="library-project">Filter by project</label><select id="library-project"><option value="">All projects</option>${[...new Set(records.map(r => r.project || '').filter(Boolean))].sort().map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div></div><div id="library-results"></div>`;
     const output = app.querySelector('#library-results'), filter = app.querySelector('#library-project');
     function draw() {
       const rows = records.filter(r => !filter.value || r.project === filter.value).slice().reverse();
       output.className = rows.length ? 'source-list' : '';
-      output.innerHTML = rows.length ? rows.map(r => card(r)).join('') : `<div class="empty"><h2>${records.length ? 'No sources in this project' : 'Your library starts here'}</h2><p>Save a research link and why it mattered. Your project labels will also connect sources in the graph.</p><a class="button" href="#save">Save your first source</a></div>`;
+      output.innerHTML = rows.length ? rows.map(r => card(r)).join('') : `<div class="empty"><h2>${records.length ? 'No sources in this project' : 'Your library starts here'}</h2><p>Start with a ready-made set of sources, import your bookmarks, or save one link. Collections connect your sources in the graph.</p><div class="actions"><a class="button" href="#import">Load sample library or import</a><a class="button secondary" href="#save">Save a link</a></div></div>`;
     }
     filter.addEventListener('change',draw); draw();
   }
@@ -34,22 +34,40 @@
     app.innerHTML = `<p class="breadcrumb"><a href="${original ? href(id) : '#library'}">← ${original ? 'Source Details' : 'My Library'}</a></p>` +
       head(original ? 'Edit Source' : 'Save Source','Capture the context you will want to remember.',false) +
       `<form id="saveForm" class="card editor" novalidate><div class="field"><label for="url">Source URL</label><input type="url" id="url" name="url" required value="${esc(r.url)}" placeholder="https://…"></div>
+      <div class="suggest-row" id="suggest-row">${window.HiveMindAccount?.user ? '<button type="button" class="secondary" id="suggest">✨ Fill in the rest for me</button><span class="help" id="suggest-status" role="status"></span>' : '<p class="help">' + (window.HiveMindAccount?.available ? '<a href="#account">Log in</a> to have AI read the link and fill in the title, note and collection.' : 'Only the link is required.') + '</p>'}</div>
       <div class="field"><label for="title">Display title <span class="muted">(optional)</span></label><input id="title" name="title" maxlength="240" value="${esc(r.title)}" aria-describedby="title-help"><p class="help" id="title-help">Use your own title. Leaving this blank uses the website domain; HiveMind does not fetch the article title.</p></div>
-      <div class="field"><label for="note">Why did you save this?</label><textarea id="note" name="note" maxlength="2000" required aria-describedby="note-help">${esc(r.whySaved)}</textarea><p class="help" id="note-help">1–2,000 characters. Your note is preserved exactly as entered.</p></div>
-      <div class="field"><label for="project">Research project/topic <span class="muted">(optional)</span></label><input id="project" name="project" maxlength="200" value="${esc(r.project || '')}" placeholder="Research Methods"><p class="help">Up to 200 characters. The graph connects sources with this exact project label.</p></div>
+      <div class="field"><label for="note">Why did you save this? <span class="muted">(optional)</span></label><textarea id="note" name="note" maxlength="2000" aria-describedby="note-help">${esc(r.whySaved)}</textarea><p class="help" id="note-help">Up to 2,000 characters. Leave it blank and we will note where and when you saved it. Your note is preserved exactly as entered.</p></div>
+      <div class="field"><label for="project">Collection <span class="muted">(optional)</span></label><input id="project" name="project" maxlength="200" value="${esc(r.project || '')}" placeholder="Research Methods"><p class="help">Up to 200 characters. Sources in the same collection are connected in the graph.</p></div>
       <div id="formError" role="alert"></div><div class="actions"><button type="submit">${original ? 'Save changes' : 'Save Source'}</button><a class="button secondary" href="${original ? href(id) : '#library'}">Cancel</a></div></form>`;
     const form = app.querySelector('#saveForm');
+    let enriched = null;
+    app.querySelector('#suggest')?.addEventListener('click',async event => {
+      const button = event.currentTarget, status = app.querySelector('#suggest-status'), link = C.safeURL(form.elements.namedItem('url').value.trim());
+      if (!link) { status.textContent = 'Paste a valid link first.'; return; }
+      button.disabled = true; status.textContent = 'Reading the page…';
+      try {
+        const result = await window.HiveMindAccount.request('/api/ai/enrich',{method:'POST',body:{url:link}});
+        if (!result.ok) throw new Error(result.data?.error || 'AI suggestions are unavailable.');
+        const d = result.data, set = (name,value) => { const el = form.elements.namedItem(name); if (value && !el.value.trim()) el.value = value; };
+        set('title',d.title); set('note',d.whySaved); set('project',d.collection);
+        enriched = d.fetched ? d : null;
+        status.textContent = d.fetched ? 'Suggested by AI from the page text. Edit anything before saving.' : d.reason;
+      } catch (error) { status.textContent = error.message; }
+      button.disabled = false;
+    });
     form.addEventListener('submit',event => {
       event.preventDefault();
       const value = name => form.elements.namedItem(name).value;
       const url = C.safeURL(value('url').trim());
-      const candidate = {whySaved:value('note'),project:value('project')};
+      const note = value('note').trim() ? value('note') : `Saved from ${domain(url || value('url'))} on ${new Date().toLocaleDateString()}.`;
+      const candidate = {whySaved:note,project:value('project')};
       let error = !url ? 'Enter a valid HTTP or HTTPS URL.' : C.recordIssue(candidate);
       if (!error && value('title').length > 240) error = 'The display title exceeds 240 characters.';
       if (error) { app.querySelector('#formError').innerHTML = `<p class="notice error">${esc(error)}</p>`; return; }
       const record = {...(original || {}),id:original?.id || crypto.randomUUID(),url:original && value('url') === original.url ? original.url : url,
         title:value('title').trim() || domain(url),whySaved:candidate.whySaved,project:candidate.project,
-        createdAt:original?.createdAt || new Date().toISOString()};
+        createdAt:original?.createdAt || new Date().toISOString(),updatedAt:new Date().toISOString()};
+      if (enriched) { record.tags = enriched.tags; record.ai = {summary:enriched.summary,tags:enriched.tags,model:enriched.model || '',generatedAt:new Date().toISOString()}; }
       try {
         const next = original ? snapshot.records.map(old => old.id === id ? record : old) : [...snapshot.records,record];
         C.writeLibrary(localStorage,next,snapshot.raw);
@@ -62,10 +80,12 @@
     const r = records.find(item => item.id === id); if (!r) { missing(); return; }
     app.innerHTML = (savedNotice ? `<p class="notice" role="status">${esc(savedNotice)}</p>` : '') + '<p class="breadcrumb"><a href="#library">← My Library</a></p>' + head('Source Details','Your source and the context you saved with it.',false) +
       `<article class="card"><div class="eyebrow">SAVED SOURCE</div><h2>${esc(r.title)}</h2><p class="source-domain">${esc(domain(r.url))}</p><div class="detail-grid"><section><h3>Your original note</h3><p class="quote">${esc(r.whySaved)}</p>
-      <div class="notice"><strong>AI summary unavailable</strong><p>No article has been fetched or AI summary generated. Any excerpt or takeaway below is supplied by you and has not been verified by HiveMind.</p></div></section>
+      ${r.ai?.summary ? `<div class="notice"><strong>AI summary of the page text</strong><p>${esc(r.ai.summary)}</p><p class="help">Generated by AI when you saved this link. It may miss or misstate details; open the original to check.</p></div>` : '<div class="notice"><strong>No AI summary</strong><p>No summary has been generated for this source. Any excerpt or takeaway below is supplied by you and has not been verified by HiveMind.</p></div>'}
+      ${[...new Set([...(r.tags || []),...(r.ai?.tags || [])])].length ? `<p class="tag-row">${[...new Set([...(r.tags || []),...(r.ai?.tags || [])])].map(t => `<span class="tag">${esc(t)}</span>`).join('')}</p>` : ''}</section>
       <aside class="detail-meta"><p><strong>Project</strong><br>${esc(r.project || 'Unassigned')}</p><p><strong>Saved</strong><br>${esc(date(r.createdAt))}</p><p><a href="${esc(C.safeURL(r.url))}" target="_blank" rel="noopener noreferrer">${esc(r.url)}</a></p></aside></div>
       ${C.recordIssue(r) ? `<p class="notice error">Not eligible for meaning-based search: ${esc(C.recordIssue(r))} Edit this source to correct it.</p>` : ''}
-      <div class="actions">${openLink(r,'')}<a class="button secondary" href="#edit/${encodeURIComponent(r.id)}">Edit Source</a><a class="button secondary" href="#graph">Explore graph</a></div></article><div id="second-mind-editor"></div>`;
+      <div class="actions">${openLink(r,'')}<a class="button secondary" href="#edit/${encodeURIComponent(r.id)}">Edit Source</a><a class="button secondary" href="#graph">Explore graph</a>${window.HiveMindAccount?.user ? '<button type="button" class="secondary" id="chat-about">Ask AI about this</button>' : ''}</div></article><div id="second-mind-editor"></div>`;
+    app.querySelector('#chat-about')?.addEventListener('click',() => window.HiveMindChat.open({focusId:r.id,prompt:`What is "${r.title}" about, and how does it connect to my other saved sources?`}));
     cleanup = window.mountSecondMindEditor({root:app.querySelector('#second-mind-editor'),snapshot,record:r,onSaved:()=>{savedNotice='Second Mind notes saved in this browser.';render();}});
   }
   function missing() { app.innerHTML = head('Source not found','This source is not in the library saved in this browser.',false) + '<a class="button secondary" href="#library">Back to Library</a>'; }
@@ -85,6 +105,8 @@
       const snapshot = C.readLibrary(localStorage);
       if (page === 'save' || page === 'edit') editor(snapshot,page === 'edit' ? value : null);
       else if (page === 'details') details(snapshot.records,value,snapshot);
+      else if (page === 'account') cleanup = window.HiveMindAccount.mountAccount({root:app});
+      else if (page === 'import') cleanup = window.HiveMindImport.mountImport({root:app,snapshot,onDone:message => { savedNotice = message; if (location.hash === '#library') render(); else location.hash = '#library'; }});
       else if (page === 'mind') {
         cleanup = window.mountSecondMind({root:app,snapshot,view:value,renderCard:card});
       } else if (page === 'search') {

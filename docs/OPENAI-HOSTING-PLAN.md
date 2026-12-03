@@ -5,6 +5,11 @@ Status: PROPOSED HOSTING PLAN / RETRIEVAL CODE READY FOR REVIEW / NOT DEPLOYED
 Scope: user's authorization to merge PR #1 and begin OpenAI retrieval work. This does
 not claim blanket board approval, a named deployment owner, or approval to spend.
 
+> **Update (Part 4b):** accounts, per-user storage in Netlify Blobs and signed-in AI endpoints
+> (`/api/auth/*`, `/api/library`, `/api/ai/*`) now exist. The reviewer code and "no database"
+> statements below describe the original pilot, which remains at `/api/search`. See the README
+> for the current environment variables.
+
 ## Recommendation
 
 Use **one Netlify project for the existing static interface and its server-side
