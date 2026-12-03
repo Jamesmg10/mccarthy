@@ -12,8 +12,15 @@ window.mountKnowledgeGraph = function ({ records, root }) {
   const ai = { state: account?.user ? 'loading' : 'off', edges: [] };
   let sim = null, model = null, viewBox = { x: 0, y: 0, w: W, h: H };
 
+  const RS = window.HiveMindResearch;
+  let research = { projects: [] };
+  try { research = RS.read(localStorage).doc; } catch { /* unreadable research simply adds no groups */ }
   const tagsOf = r => [...new Set([...(r.tags || []), ...(r.ai?.tags || [])].map(t => String(t).trim().toLowerCase()).filter(Boolean))];
   function groupFor(r) {
+    if (grouping === 'research') {
+      const p = RS.placements(research, r.id).find(x => !x.archived);
+      return p ? { key: p.project.id, id: 'research:' + p.project.id, label: p.project.name, kind: 'project' } : null;
+    }
     if (grouping === 'para') { const g = S.group(r); return g ? { ...g, id: 'collection:' + g.key } : null; }
     return (r.project || '').trim() ? { key: r.project, id: 'project:' + r.project, label: r.project, kind: 'project' } : null;
   }
@@ -31,9 +38,19 @@ window.mountKnowledgeGraph = function ({ records, root }) {
       (!Number.isFinite(Date.parse(r.createdAt)) || Date.parse(r.createdAt) <= limit));
   }
 
+  function researchGraph(visible) {
+    const nodes = [], edges = [], seen = new Set();
+    for (const r of visible) {
+      nodes.push({ id: `source:${r.id}`, kind: 'source', label: r.title, recordId: r.id });
+      const g = groupFor(r); if (!g) continue;
+      if (!seen.has(g.id)) { seen.add(g.id); nodes.push({ id: g.id, kind: 'project', label: g.label }); }
+      edges.push({ from: `source:${r.id}`, to: g.id, kind: 'research_membership', evidence: { value: g.label } });
+    }
+    return { nodes, edges };
+  }
   function buildModel() {
     const all = visibleRecords(), visible = all.slice(0, MAX_NODES);
-    const base = grouping === 'para' ? S.buildGraph(visible) : C.buildGraph(visible);
+    const base = grouping === 'para' ? S.buildGraph(visible) : grouping === 'research' ? researchGraph(visible) : C.buildGraph(visible);
     const nodes = base.nodes.map(n => ({ ...n })), byId = new Map(nodes.map(n => [n.id, n])), links = [], seen = new Map();
     const add = link => {
       const key = [link.a, link.b].sort().join('|') + link.kind, existing = seen.get(key);
@@ -160,8 +177,8 @@ window.mountKnowledgeGraph = function ({ records, root }) {
     const linkList = links.length ? `<h3>Connected to</h3><ul class="discover">${links.slice(0, 12).map(({ link, other }) => `<li>${focusButton(other)}<br><span class="help">${esc(link.label)}</span></li>`).join('')}</ul>${links.length > 12 ? `<p class="help">And ${links.length - 12} more.</p>` : ''}` : '<p class="help">No visible links. Add a collection or tags, or turn on more link types.</p>';
     if (node.kind !== 'source') {
       const members = model.nodes.filter(n => n.kind === 'source' && groupFor(byRecordId.get(n.recordId))?.id === node.id);
-      return `<p class="eyebrow">${grouping === 'para' ? 'SAVED PARA COLLECTION' : 'COLLECTION'}</p><h2>${esc(node.label)}</h2><p class="meta">${members.length} source${members.length === 1 ? '' : 's'}</p>
-        ${account?.user ? `<div class="actions"><button type="button" class="secondary" data-chat-node="${esc(node.id)}">Ask AI about this collection</button></div>` : ''}<div class="notice"><strong>Connection basis</strong><p>${grouping === 'para' ? 'Each linked source has this exact saved category and collection.' : 'Each linked source has this exact project label.'} Shared membership is not a claim that the articles agree.</p></div><h3>Sources</h3><ul>${members.map(n => `<li><a href="#details/${encodeURIComponent(n.recordId)}">${esc(n.label)}</a></li>`).join('')}</ul>`;
+      return `<p class="eyebrow">${grouping === 'para' ? 'SAVED PARA COLLECTION' : grouping === 'research' ? 'RESEARCH PROJECT' : 'COLLECTION'}</p><h2>${esc(node.label)}</h2><p class="meta">${members.length} source${members.length === 1 ? '' : 's'}</p>
+        ${account?.user ? `<div class="actions"><button type="button" class="secondary" data-chat-node="${esc(node.id)}">Ask AI about this collection</button></div>` : ''}<div class="notice"><strong>Connection basis</strong><p>${grouping === 'para' ? 'Each linked source has this exact saved category and collection.' : grouping === 'research' ? 'Each linked source is a resource in an area of this project.' : 'Each linked source has this exact project label.'} Shared membership is not a claim that the articles agree.</p></div><h3>Sources</h3><ul>${members.map(n => `<li><a href="#details/${encodeURIComponent(n.recordId)}">${esc(n.label)}</a></li>`).join('')}</ul>`;
     }
     const r = byRecordId.get(node.recordId), tags = tagsOf(r);
     let host = 'Source'; try { host = new URL(r.url).hostname; } catch { /* keep default */ }
@@ -178,7 +195,7 @@ window.mountKnowledgeGraph = function ({ records, root }) {
     root.innerHTML = `<div class="section-bar"><div class="segmented" role="group" aria-label="Graph presentation"><button type="button" data-view="graph" aria-pressed="${view === 'graph'}">Graph View</button><button type="button" data-view="list" aria-pressed="${view === 'list'}">Connections list</button></div><span class="meta">${model.shown} of ${model.total} sources${model.total > MAX_NODES ? ` (first ${MAX_NODES})` : ''}</span></div>
       <div class="toolbar graph-controls"><div class="field"><label for="graph-search">Find in graph</label><input id="graph-search" type="search" maxlength="100" placeholder="Title or tag…" value="${esc(query)}"></div>
       <fieldset class="link-types"><legend>Show links</legend><label class="consent"><input type="checkbox" data-edge="collection" ${show.collection ? 'checked' : ''}>Collections</label><label class="consent"><input type="checkbox" data-edge="tag" ${show.tag ? 'checked' : ''}>Shared tags</label><label class="consent"><input type="checkbox" data-edge="ai" ${show.ai ? 'checked' : ''} ${ai.state === 'off' ? 'disabled' : ''}>${esc(aiLabel)}</label></fieldset>
-      <details class="more-options" ${moreOpen || filter || includeArchived || grouping !== 'project' || cutoff < 100 ? 'open' : ''}><summary>More filters</summary><div class="more-grid"><div class="field"><label for="graph-grouping">Group by</label><select id="graph-grouping"><option value="project">Collections</option><option value="para">Thoughts (Projects, Areas, Resources)</option></select></div>
+      <details class="more-options" ${moreOpen || filter || includeArchived || grouping !== 'project' || cutoff < 100 ? 'open' : ''}><summary>More filters</summary><div class="more-grid"><div class="field"><label for="graph-grouping">Group by</label><select id="graph-grouping"><option value="project">Collections</option><option value="research">Research projects</option><option value="para">Older organization (PARA)</option></select></div>
       <div class="field"><label for="graph-project">Collection</label><select id="graph-project"><option value="">All collections</option><option value="u:">None assigned</option>${groupOptions().map(([key, label]) => `<option value="${esc('p:' + key)}">${esc(label)}</option>`).join('')}</select></div>
       ${times.length > 1 ? `<div class="field"><label for="graph-time">Saved up to <output id="graph-time-label">${esc(dateLabel())}</output></label><input id="graph-time" type="range" min="0" max="100" value="${cutoff}"></div>` : ''}
       <label class="consent"><input id="graph-archives" type="checkbox">Include archived</label></div></details></div>` +

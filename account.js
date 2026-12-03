@@ -21,6 +21,9 @@
     }
     return result;
   }
+  const R = () => root.HiveMindResearch;
+  const readResearch = () => { try { return R().read(localStorage).doc; } catch { return R().empty(); } };
+  const writeResearch = doc => localStorage.setItem(R().KEY, JSON.stringify(doc));
   const readLocal = () => { try { return C.readLibrary(localStorage).records; } catch { return []; } };
   const writeLocal = records => localStorage.setItem(C.KEY, JSON.stringify(records));
   const revision = () => Number(localStorage.getItem(REV_KEY)) || 0;
@@ -42,11 +45,12 @@
     flushing = (async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
         let result;
-        try { result = await request('/api/library', { method: 'PUT', body: { baseRevision: revision(), records: readLocal() } }); }
+        try { result = await request('/api/library', { method: 'PUT', body: { baseRevision: revision(), records: readLocal(), research: readResearch() } }); }
         catch { setSync('error'); return; }
         if (result.ok) { localStorage.setItem(REV_KEY, String(result.data.revision)); setSync('saved'); return; }
         if (result.status === 409 && result.data?.library) {
           writeLocal(mergeRecords(result.data.library.records, readLocal()));
+          writeResearch(R().merge(result.data.library.research, readResearch()));
           localStorage.setItem(REV_KEY, String(result.data.library.revision)); continue;
         }
         if (result.status === 401) { state.user = null; setSync('idle'); return; }
@@ -70,9 +74,11 @@
     const result = await request('/api/library');
     if (!result.ok) { setSync('error'); return; }
     const merged = mergeRecords(result.data.records, guest, { byUrl: !owner });
-    writeLocal(merged);
+    const mergedResearch = R().merge(result.data.research, owner && owner !== user.id ? R().empty() : readResearch());
+    writeLocal(merged); writeResearch(mergedResearch);
     localStorage.setItem(OWNER_KEY, user.id); localStorage.setItem(REV_KEY, String(result.data.revision));
-    const changed = JSON.stringify(merged) !== JSON.stringify(result.data.records);
+    const changed = JSON.stringify(merged) !== JSON.stringify(result.data.records) ||
+      JSON.stringify(mergedResearch) !== JSON.stringify(R().merge(result.data.research, R().empty()));
     if (changed) await flush(); else setSync('saved');
   }
 
@@ -85,7 +91,7 @@
     clearTimeout(timer); await flush();
     await request('/api/auth/logout', { method: 'POST', body: {} });
     // Bookmarks stay in the account; the shared-browser cache is removed.
-    for (const key of [C.KEY, OWNER_KEY, REV_KEY]) localStorage.removeItem(key);
+    for (const key of [C.KEY, R().KEY, OWNER_KEY, REV_KEY]) localStorage.removeItem(key);
     state.user = null; setSync('idle'); rerender();
   }
   async function init() {

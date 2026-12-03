@@ -16,12 +16,13 @@ with sync_playwright() as p:
  page.set_content(re.sub(r'<script[^>]*>.*?</script>','',(ROOT/'index.html').read_text(),flags=re.S))
  page.add_style_tag(content=(ROOT/'styles.css').read_text())
  page.evaluate('''([rows,key])=>{window.memory=new Map([[key,JSON.stringify(rows)]]);window.sent=[];Object.defineProperty(window,'localStorage',{value:{getItem:k=>window.memory.get(k)??null,setItem:(k,v)=>window.memory.set(k,v)},configurable:true});window.fetch=async()=>{window.sent.push('unexpected');throw new Error('No network allowed');};}''',[fixture,KEY])
- for file in ['core.js','second-mind.js','second-mind-ui.js','ai-search.js','knowledge-graph.js','app.js']:page.add_script_tag(content=(ROOT/file).read_text())
- def route(v):page.evaluate('(v)=>{location.hash=v}',v);page.wait_for_timeout(70)
+ for file in ['core.js','second-mind.js','second-mind-ui.js','research.js','research-ui.js','ai-search.js','knowledge-graph.js','app.js']:page.add_script_tag(content=(ROOT/file).read_text())
+ def route(v):
+  page.evaluate('(v)=>{location.hash=v}',v);page.wait_for_timeout(70);page.evaluate("()=>{const d=document.querySelector('.advanced-notes');if(d)d.open=true}")
  def rows():return page.evaluate('(k)=>JSON.parse(localStorage.getItem(k))',KEY)
  def save():page.get_by_role('button',name='Save Second Mind notes',exact=True).click();page.wait_for_timeout(90)
  raw=page.evaluate('(k)=>localStorage.getItem(k)',KEY)
- route('#mind');expect(page.get_by_role('heading',name='Second Mind',exact=True)).to_be_visible()
+ route('#mind');expect(page.get_by_role('heading',name='My Research',exact=True)).to_be_visible()
  route('#mind/inbox');assert page.locator('#mind-results article').count()==2
  assert page.evaluate('(k)=>localStorage.getItem(k)',KEY)==raw;passed('legacy sources are visible in Inbox with zero storage writes')
  route('#details/a');page.select_option('#mind-category','projects');page.fill('#mind-collection','Thesis methodology');page.fill('#mind-purpose','Complete my methodology chapter')
@@ -31,7 +32,7 @@ with sync_playwright() as p:
  after=rows()[0]
  for key,value in fixture[0].items():assert after[key]==value
  assert after['secondMind']['category']=='projects';assert after['secondMind']['takeaway'].startswith('  ');assert rows()[1]==fixture[1];passed('organization and distillation persist without changing original note, URL, context, ID, date or unknown fields')
- route('#mind/projects');assert page.locator('#mind-results article').count()==1
+ route('#mind/projects');expect(page.get_by_role('heading',name='Projects',exact=True)).to_be_visible()
  page.select_option('#mind-collection','Thesis methodology');assert page.locator('#mind-results article').count()==1
  route('#mind/inbox');assert page.locator('#mind-results article').count()==1
  route('#mind/distill');assert page.locator('#mind-results article').count()==1;passed('Projects, Inbox, collection filtering and Distill queue reflect actual saved metadata')

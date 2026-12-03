@@ -18,6 +18,9 @@ Status: code and offline tests complete; not yet verified on a live Netlify depl
 - **Knowledge graph:** a force-directed map with three kinds of links: saved collections,
   shared tags and AI-suggested similarity. Drag, zoom, search, filter by collection or date,
   and use the Discover panel for unexpected connections and possible gaps.
+- **Guided research:** My Research → Projects walks you through creating a project, adding areas,
+  gathering suggested bookmarks as resources, and archiving what you are done with. Research is
+  stored with your account and syncs like bookmarks.
 - **Accounts:** sign up or log in with email and password. Bookmarks are stored in Netlify Blobs,
   so they are still there after you log out and back in, on any device. Guest bookmarks are
   merged into the account at login.
@@ -70,6 +73,8 @@ the app still works as a guest on this device.
   verified relationships.
 - A library holds up to 1,000 sources; AI features use the 300 most recent.
 - Two devices editing the same source at once: the later edit wins.
+- Deleting a research project or area on one device can reappear if another device that still has it syncs afterwards.
+- The older PARA pages (Inbox, Areas, Resources, Archives, Write a brief) are no longer in the menu but still open by direct link, and the Advanced notes on a bookmark still use them.
 
 ## Documentation
 

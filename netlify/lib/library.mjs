@@ -48,3 +48,27 @@ export function cleanLibrary(records) {
     ids.add(clean.id); return clean;
   });
 }
+
+const R = Object.freeze({ projects: 100, areas: 50, resources: 500, name: 100, goal: 500 });
+const str = (value, max, field) => {
+  if (typeof value !== 'string' || value.length > max) throw new Error(`${field} must be text of at most ${max} characters.`);
+  return value;
+};
+/** Validates the My Research document (projects → areas → resources) and drops unknown fields. */
+export function cleanResearch(value) {
+  if (value === undefined || value === null) return { version: 1, projects: [] };
+  if (typeof value !== 'object' || value.version !== 1 || !Array.isArray(value.projects) || value.projects.length > R.projects) throw new Error('Invalid research data.');
+  return { version: 1, projects: value.projects.map(p => {
+    if (!p || !Array.isArray(p.areas) || p.areas.length > R.areas) throw new Error('Invalid project.');
+    return { id: str(p.id, 100, 'Project id'), name: str(p.name, R.name, 'Project name'), goal: str(p.goal ?? '', R.goal, 'Goal'),
+      createdAt: str(p.createdAt ?? '', 40, 'Date'), updatedAt: str(p.updatedAt ?? '', 40, 'Date'),
+      areas: p.areas.map(a => {
+        if (!a || !Array.isArray(a.resources) || a.resources.length > R.resources) throw new Error('Invalid area.');
+        return { id: str(a.id, 100, 'Area id'), name: str(a.name, R.name, 'Area name'), createdAt: str(a.createdAt ?? '', 40, 'Date'), updatedAt: str(a.updatedAt ?? '', 40, 'Date'),
+          resources: a.resources.map(r => {
+            if (!r || typeof r.archived !== 'boolean') throw new Error('Invalid resource.');
+            return { recordId: str(r.recordId, 100, 'Resource id'), addedAt: str(r.addedAt ?? '', 40, 'Date'), updatedAt: str(r.updatedAt ?? '', 40, 'Date'), archived: r.archived };
+          }) };
+      }) };
+  }) };
+}
