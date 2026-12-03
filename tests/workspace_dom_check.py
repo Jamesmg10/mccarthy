@@ -34,7 +34,9 @@ with sync_playwright() as p:
  def semantic():
   page.select_option('#search-mode','semantic');page.fill('#reviewer-code','x'*40);page.check('#consent')
  raw=page.evaluate('(k)=>localStorage.getItem(k)',KEY)
- expect(page.get_by_role('heading',name='My Library',exact=True)).to_be_visible();record('library render')
+ expect(page.get_by_role('heading',name='What are you looking for?')).to_be_visible();record('search-first home render')
+ page.evaluate("()=>{location.hash='#library'}");page.wait_for_timeout(70)
+ expect(page.get_by_role('heading',name='My Bookmarks',exact=True)).to_be_visible();record('library render')
  matrix=[]
  for width in [320,390,768,1280,1440]:
   page.set_viewport_size({'width':width,'height':1000})
@@ -52,7 +54,7 @@ with sync_playwright() as p:
  page.screenshot(path=str(OUT/'graph-desktop.png'),full_page=True)
  page.get_by_role('button',name='Connections list',exact=True).click()
  assert page.locator('.connection-row').count()==6;record('graph/list source parity')
- page.select_option('#graph-project','u:');assert page.locator('.connection-row').count()==1
+ page.evaluate("document.querySelector('.more-options').open=true");page.select_option('#graph-project','u:');assert page.locator('.connection-row').count()==1
  expect(page.locator('.connection-row')).to_contain_text('no connection');record('unassigned source has no invented edge')
  page.set_viewport_size({'width':390,'height':1000});route('#library');route('#graph')
  expect(page.locator('.connection-list')).to_be_visible();page.screenshot(path=str(OUT/'graph-mobile.png'),full_page=True);record('mobile defaults to keyboard-accessible connection list')

@@ -3,7 +3,7 @@
   'use strict';
   const C=window.HiveMindCore,S=window.HiveMindSecondMind,esc=C.escapeHTML;
   const href=id=>`#details/${encodeURIComponent(id)}`;
-  const heading=(title,text)=>`<div class="page-head"><div><p class="eyebrow">SECOND MIND</p><h1>${esc(title)}</h1><p>${esc(text)}</p></div><a class="button" href="#save">+ Save Source</a></div>`;
+  const heading=(title,text)=>`<div class="page-head"><div><h1>${esc(title)}</h1><p>${esc(text)}</p></div></div>`;
   const steps=()=>`<div class="code-steps" aria-label="Capture Organize Distill Express"><a href="#save"><strong>1. Capture</strong><span>Keep a source and its context.</span></a><a href="#mind/inbox"><strong>2. Organize</strong><span>File it for your next use.</span></a><a href="#mind/distill"><strong>3. Distill</strong><span>Write what matters in your words.</span></a><a href="#mind/express"><strong>4. Express</strong><span>Bring your notes into a brief.</span></a></div>`;
   function download(text,name,type) {
     const url=URL.createObjectURL(new Blob([text],{type})),link=document.createElement('a');
@@ -32,7 +32,7 @@
     const filter=root.querySelector('#mind-collection');
     const matches=r=>!view?true:view==='distill'?S.bucket(r)!=='archives'&&!S.read(r).value.takeaway.trim():S.bucket(r)===view;
     if(filter)for(const name of [...new Set(rows.filter(matches).map(r=>S.read(r).value.collection))].sort()){const opt=document.createElement('option');opt.value=name;opt.textContent=name;filter.append(opt);}
-    function draw(){const chosen=rows.filter(r=>matches(r)&&(!filter?.value||S.read(r).value.collection===filter.value));root.querySelector('#mind-count').textContent=`${chosen.length} saved sources · On this device`;const output=root.querySelector('#mind-results');output.className='source-list';output.innerHTML=chosen.length?chosen.slice().reverse().map(r=>renderCard(r)).join(''):'<div class="empty"><h2>No sources in this view</h2><p>Open a source to organize it, add a takeaway, or restore it from Archives.</p><a href="#library">Go to My Library</a></div>';}
+    function draw(){const chosen=rows.filter(r=>matches(r)&&(!filter?.value||S.read(r).value.collection===filter.value));root.querySelector('#mind-count').textContent=`${chosen.length} saved sources · On this device`;const output=root.querySelector('#mind-results');output.className='source-list';output.innerHTML=chosen.length?chosen.slice().reverse().map(r=>renderCard(r)).join(''):'<div class="empty"><h2>No sources in this view</h2><p>Open a source to organize it, add a takeaway, or restore it from Archives.</p><a href="#library">Go to My Bookmarks</a></div>';}
     filter?.addEventListener('change',draw);draw();
     root.querySelector('#library-export').addEventListener('click',()=>download(JSON.stringify(rows,null,2),'hivemind-library-backup.json','application/json'));
     return ()=>{};

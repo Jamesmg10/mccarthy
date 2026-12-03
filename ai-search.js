@@ -2,7 +2,7 @@
 window.attachSemanticSearch = function ({ query, records, renderCard, root }) {
   const C = window.HiveMindCore, esc = C.escapeHTML;
   root.innerHTML = `<form class="search" id="search-form" novalidate>
-    <label class="sr" for="query">Search My Library</label>
+    <label class="sr" for="query">Search my bookmarks</label>
     <input id="query" name="query" value="${esc(query)}" maxlength="500" placeholder="What do you remember about the source?" required>
     <button type="submit">Search</button></form>
     <div class="search-controls"><div class="field"><label for="search-mode">Search mode</label>
@@ -133,7 +133,7 @@ window.attachSemanticSearch = function ({ query, records, renderCard, root }) {
   }
   form.addEventListener('submit', submit); count();
   if (signedIn) {
-    mode.value = 'semantic'; access.hidden = true;
+    mode.value = 'semantic'; access.hidden = true; root.querySelector('.search-controls').hidden = true;
     root.querySelector('#search-help').textContent = 'Smart search compares your question with the meaning of your saved notes, titles and tags. Word match searches exact words on this device only.';
   }
   if (query.trim() && !C.queryIssue(query)) { if (signedIn) accountSearch(query.trim()); else wordSearch(query.trim()); }

@@ -107,7 +107,7 @@
   }
 
   function mountImport({ root: host, snapshot, onDone }) {
-    host.innerHTML = `<div class="page-head"><div><p class="eyebrow">YOUR RESEARCH WORKSPACE</p><h1>Import sources</h1><p>Bring in what you already have. Nothing to type: we only add new links and never change what you saved.</p></div></div>
+    host.innerHTML = `<div class="page-head"><div><h1>Import sources</h1><p>Bring in what you already have. Nothing to type: we only add new links and never change what you saved.</p></div></div>
       <section class="card import-card"><h2>Try it with a sample library</h2><p>36 research sources across six topics, ready to search, chat with and explore in the graph.</p>
       <div class="actions"><button type="button" id="load-sample">Load sample library</button><a class="button secondary" href="./sample-library.json" download="hivemind-sample-library.json">Download sample file</a></div></section>
       <section class="card import-card"><h2>Import a file</h2><p>Browser bookmarks export (.html), a CSV with a <code>url</code> column, a HiveMind JSON export, or any text file containing links.</p>

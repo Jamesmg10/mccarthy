@@ -6,7 +6,7 @@ window.mountKnowledgeGraph = function ({ records, root }) {
   const MAX_NODES = 400, W = 900, H = 600;
   const PALETTE = ['#2f7d6b', '#c0713b', '#4a6fa5', '#9b5fa0', '#b08a2e', '#5b8f3e', '#c2504f', '#3b8ea5', '#7a6c5d', '#8a5a44'];
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  let grouping = 'project', includeArchived = false, filter = '', query = '', cutoff = 100;
+  let moreOpen = false, grouping = 'project', includeArchived = false, filter = '', query = '', cutoff = 100;
   let view = window.innerWidth < 700 ? 'list' : 'graph', selectedId = null, disposed = false;
   const show = { collection: true, tag: true, ai: true };
   const ai = { state: account?.user ? 'loading' : 'off', edges: [] };
@@ -178,10 +178,10 @@ window.mountKnowledgeGraph = function ({ records, root }) {
     root.innerHTML = `<div class="section-bar"><div class="segmented" role="group" aria-label="Graph presentation"><button type="button" data-view="graph" aria-pressed="${view === 'graph'}">Graph View</button><button type="button" data-view="list" aria-pressed="${view === 'list'}">Connections list</button></div><span class="meta">${model.shown} of ${model.total} sources${model.total > MAX_NODES ? ` (first ${MAX_NODES})` : ''}</span></div>
       <div class="toolbar graph-controls"><div class="field"><label for="graph-search">Find in graph</label><input id="graph-search" type="search" maxlength="100" placeholder="Title or tag…" value="${esc(query)}"></div>
       <fieldset class="link-types"><legend>Show links</legend><label class="consent"><input type="checkbox" data-edge="collection" ${show.collection ? 'checked' : ''}>Collections</label><label class="consent"><input type="checkbox" data-edge="tag" ${show.tag ? 'checked' : ''}>Shared tags</label><label class="consent"><input type="checkbox" data-edge="ai" ${show.ai ? 'checked' : ''} ${ai.state === 'off' ? 'disabled' : ''}>${esc(aiLabel)}</label></fieldset>
-      <div class="field"><label for="graph-grouping">Group by</label><select id="graph-grouping"><option value="project">Collections</option><option value="para">Advanced organization</option></select></div>
+      <details class="more-options" ${moreOpen || filter || includeArchived || grouping !== 'project' || cutoff < 100 ? 'open' : ''}><summary>More filters</summary><div class="more-grid"><div class="field"><label for="graph-grouping">Group by</label><select id="graph-grouping"><option value="project">Collections</option><option value="para">Thoughts (Projects, Areas, Resources)</option></select></div>
       <div class="field"><label for="graph-project">Collection</label><select id="graph-project"><option value="">All collections</option><option value="u:">None assigned</option>${groupOptions().map(([key, label]) => `<option value="${esc('p:' + key)}">${esc(label)}</option>`).join('')}</select></div>
       ${times.length > 1 ? `<div class="field"><label for="graph-time">Saved up to <output id="graph-time-label">${esc(dateLabel())}</output></label><input id="graph-time" type="range" min="0" max="100" value="${cutoff}"></div>` : ''}
-      <label class="consent"><input id="graph-archives" type="checkbox">Include archived</label></div>` +
+      <label class="consent"><input id="graph-archives" type="checkbox">Include archived</label></div></details></div>` +
       (!sourcesInView.length ? `<div class="empty"><h2>${records.length ? 'No sources in this selection' : 'A graph starts with your sources'}</h2><p>${records.length ? 'Change the filters above.' : 'Load the sample library or import your bookmarks to see connections appear.'}</p><a class="button" href="#import">Load sample library or import</a></div>` :
       `<div class="graph-layout"><div class="graph-main"><div class="graph-canvas" ${view === 'list' ? 'hidden' : ''}>${view === 'graph' ? svgMarkup() : ''}</div><div class="connection-list" ${view === 'graph' ? 'hidden' : ''}>
       ${sourcesInView.map(n => { const r = byRecordId.get(n.recordId), links = neighbors(n.id); return `<div class="connection-row"><button type="button" data-node="${model.nodes.indexOf(n)}" aria-controls="graph-detail">${esc(r.title)}</button><p>${groupFor(r) ? `Collection: ${esc(groupFor(r).label)} · ` : ''}${links.length} link${links.length === 1 ? '' : 's'}</p><a href="#details/${encodeURIComponent(r.id)}">Source Details</a></div>`; }).join('')}</div>
@@ -286,6 +286,8 @@ window.mountKnowledgeGraph = function ({ records, root }) {
     else if (t.id === 'graph-time') { cutoff = Number(t.value); redraw('#graph-time'); }
     else if (t.dataset.edge) { show[t.dataset.edge] = t.checked; draw(); root.querySelector(`[data-edge="${t.dataset.edge}"]`).focus(); }
   };
+  // The toggle event does not bubble, so listen in the capture phase to keep the panel open across redraws.
+  root.addEventListener('toggle', event => { if (event.target.classList?.contains('more-options')) moreOpen = event.target.open; }, true);
   root.addEventListener('click', onClick); root.addEventListener('keydown', onKey); root.addEventListener('change', onChange);
   root.addEventListener('input', onInput); root.addEventListener('pointerdown', onPointerDown); root.addEventListener('wheel', onWheel, { passive: false });
   draw();

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 48 48" fill="none" stroke="#174b3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <title>HiveMind</title>
+  <defs>
+    <g id="half">
+      <path d="M24 9C22 6 17.5 5.5 14.5 7.5C11.5 8 9.5 10.5 9.5 13C6.5 14 5 17 6 20C4 22 4 26 6 28C5.5 31 7 34 10 35C11 38.5 14.5 40 17.5 39C20 41.5 23 41 24 39"/>
+      <path d="M14.5 7.5C15 10 17 11.5 19.5 11.5"/>
+      <path d="M9.5 13C12 14 13.5 16 13 18.5C16 18 18.5 19.5 19 22"/>
+      <path d="M6 20C9 20.5 11.5 22.5 11.5 25C14.5 24.5 17 26 18 28.5"/>
+      <path d="M6 28C9 27.5 11.5 29 12 31.5C15 30.5 18.5 31 20 33"/>
+      <path d="M10 35C12.5 34 15.5 34.5 16.5 36.5"/>
+      <path d="M19.5 11.5C20.5 14 20 16.5 17.5 18"/>
+    </g>
+  </defs>
+  <use xlink:href="#half"/>
+  <use xlink:href="#half" transform="matrix(-1 0 0 1 48 0)"/>
+  <path d="M24 9V39"/>
+</svg>

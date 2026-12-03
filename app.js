@@ -3,6 +3,44 @@
   'use strict';
   const C = window.HiveMindCore, esc = C.escapeHTML, app = document.getElementById('app');
   let cleanup = null, savedNotice = '';
+  // Home is a search-first landing page. The left rail holds three sections that each branch into pages.
+  const SECTIONS = {
+    library: [['All bookmarks','#library','library'],['Add a bookmark','#save','save'],['Import','#import','import']],
+    research: [['Overview','#mind','mind/'],['Inbox','#mind/inbox','mind/inbox'],['Projects','#mind/projects','mind/projects'],['Areas','#mind/areas','mind/areas'],['Resources','#mind/resources','mind/resources'],['Archives','#mind/archives','mind/archives'],['Write a brief','#mind/express','mind/express']],
+    thoughts: [['Knowledge graph','#graph','graph'],['Second Mind','#mind','']]
+  };
+  const sectionOf = page => page === 'graph' ? 'thoughts' : page === 'mind' ? 'research' : ['library','save','edit','details','import'].includes(page) ? 'library' : null;
+  function drawNav(page,value) {
+    const section = sectionOf(page);
+    document.body.classList.toggle('home',page === 'home');
+    const key = page === 'mind' ? `mind/${value}` : ['details','edit'].includes(page) ? 'library' : page;
+    for (const [name,links] of Object.entries(SECTIONS)) {
+      const main = document.querySelector(`[data-section="${name}"]`), sub = document.querySelector(`[data-sub="${name}"]`), active = name === section;
+      if (active) main.setAttribute('aria-current','page'); else main.removeAttribute('aria-current');
+      sub.hidden = !active;
+      sub.innerHTML = active ? links.map(([label,link,id]) => `<a href="${link}"${id && id === key ? ' aria-current="page"' : ''}>${label}</a>`).join('') : '';
+    }
+  }
+  function home(records) {
+    const projects = [...new Set(records.map(r => (r.project || '').trim()).filter(Boolean))].slice(0,4);
+    app.innerHTML = `<section class="home-hero"><svg class="home-brain" aria-hidden="true" viewBox="0 0 48 48"><use href="#brain-half"/><use href="#brain-half" transform="matrix(-1 0 0 1 48 0)"/><path d="M24 9V39"/></svg>
+      <h1>What are you looking for?</h1>
+      <form class="home-search" id="home-search" role="search" novalidate><label class="sr" for="home-query">Search my bookmarks</label><input id="home-query" name="query" maxlength="500" autocomplete="off" placeholder="Search my bookmarks…" required><button type="submit" aria-label="Search">Search</button></form>
+      <p class="home-hint">Describe what you remember, not the title. Try “the article about how sleep helps memory”.</p>
+      <div id="home-error" role="alert"></div>
+      ${projects.length ? `<div class="suggestions" aria-label="Suggested searches">${projects.map(p => `<button type="button" class="secondary" data-suggest="${esc(p)}">${esc(p)}</button>`).join('')}</div>` :
+        records.length ? '' : '<div class="actions"><a class="button" href="#import">Load sample bookmarks</a><a class="button secondary" href="#save">Add a bookmark</a></div>'}
+      ${records.length ? `<p class="home-count">${records.length} bookmark${records.length === 1 ? '' : 's'} · <a href="#save">Add</a> · <a href="#import">Import</a></p>` : ''}</section>`;
+    const form = app.querySelector('#home-search'), input = app.querySelector('#home-query');
+    const go = value => {
+      const issue = C.queryIssue(value);
+      if (issue) { app.querySelector('#home-error').innerHTML = `<p class="notice error">${esc(issue)}</p>`; input.focus(); return; }
+      location.hash = `#search/${encodeURIComponent(value.trim())}`;
+    };
+    form.addEventListener('submit',event => { event.preventDefault(); go(input.value); });
+    app.querySelector('.suggestions')?.addEventListener('click',event => { const value = event.target.closest('[data-suggest]')?.dataset.suggest; if (value) go(value); });
+    input.focus();
+  }
   const href = id => `#details/${encodeURIComponent(id)}`;
   const date = value => { const d = new Date(value); return Number.isNaN(d.getTime()) ? 'Date unavailable' : d.toLocaleDateString(); };
   const domain = url => { try { return new URL(url).hostname; } catch { return 'Source'; } };
@@ -14,11 +52,11 @@
       <div class="actions"><a class="button secondary" href="${href(r.id)}">View details</a>${openLink(r)}</div></article>`;
   }
   function head(title,description,action=true) {
-    return `<div class="page-head"><div><p class="eyebrow">YOUR RESEARCH WORKSPACE</p><h1>${title}</h1><p>${description}</p></div>${action ? '<a class="button" href="#save">+ Save Source</a>' : ''}</div>`;
+    return `<div class="page-head"><div><h1>${title}</h1><p>${description}</p></div>${action ? '<a class="button" href="#save">+ Save Source</a>' : ''}</div>`;
   }
   function library(records) {
-    app.innerHTML = (savedNotice ? `<p class="notice" role="status">${esc(savedNotice)}</p>` : '') + head('My Library','Keep the source. Remember why it mattered.') +
-      `<div class="toolbar"><p class="stats">${records.length} saved source${records.length === 1 ? '' : 's'} · ${window.HiveMindAccount?.user ? 'Saved to your account' : 'On this device'}</p><div class="field"><label for="library-project">Filter by project</label><select id="library-project"><option value="">All projects</option>${[...new Set(records.map(r => r.project || '').filter(Boolean))].sort().map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div></div><div id="library-results"></div>`;
+    app.innerHTML = (savedNotice ? `<p class="notice" role="status">${esc(savedNotice)}</p>` : '') + head('My Bookmarks','Keep the source. Remember why it mattered.') +
+      `<div class="toolbar"><p class="stats">${records.length} saved source${records.length === 1 ? '' : 's'} · ${window.HiveMindAccount?.user ? 'Saved to your account' : 'On this device'}</p><div class="field"><label for="library-project">Collection</label><select id="library-project"><option value="">All collections</option>${[...new Set(records.map(r => r.project || '').filter(Boolean))].sort().map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div></div><div id="library-results"></div>`;
     const output = app.querySelector('#library-results'), filter = app.querySelector('#library-project');
     function draw() {
       const rows = records.filter(r => !filter.value || r.project === filter.value).slice().reverse();
@@ -31,7 +69,7 @@
     const original = id ? snapshot.records.find(r => r.id === id) : null;
     if (id && !original) { missing(); return; }
     const r = original || {url:'',title:'',whySaved:'',project:''};
-    app.innerHTML = `<p class="breadcrumb"><a href="${original ? href(id) : '#library'}">← ${original ? 'Source Details' : 'My Library'}</a></p>` +
+    app.innerHTML = `<p class="breadcrumb"><a href="${original ? href(id) : '#library'}">← ${original ? 'Source Details' : 'My Bookmarks'}</a></p>` +
       head(original ? 'Edit Source' : 'Save Source','Capture the context you will want to remember.',false) +
       `<form id="saveForm" class="card editor" novalidate><div class="field"><label for="url">Source URL</label><input type="url" id="url" name="url" required value="${esc(r.url)}" placeholder="https://…"></div>
       <div class="suggest-row" id="suggest-row">${window.HiveMindAccount?.user ? '<button type="button" class="secondary" id="suggest">✨ Fill in the rest for me</button><span class="help" id="suggest-status" role="status"></span>' : '<p class="help">' + (window.HiveMindAccount?.available ? '<a href="#account">Log in</a> to have AI read the link and fill in the title, note and collection.' : 'Only the link is required.') + '</p>'}</div>
@@ -78,7 +116,7 @@
   }
   function details(records,id,snapshot) {
     const r = records.find(item => item.id === id); if (!r) { missing(); return; }
-    app.innerHTML = (savedNotice ? `<p class="notice" role="status">${esc(savedNotice)}</p>` : '') + '<p class="breadcrumb"><a href="#library">← My Library</a></p>' + head('Source Details','Your source and the context you saved with it.',false) +
+    app.innerHTML = (savedNotice ? `<p class="notice" role="status">${esc(savedNotice)}</p>` : '') + '<p class="breadcrumb"><a href="#library">← My Bookmarks</a></p>' + head('Source Details','Your source and the context you saved with it.',false) +
       `<article class="card"><div class="eyebrow">SAVED SOURCE</div><h2>${esc(r.title)}</h2><p class="source-domain">${esc(domain(r.url))}</p><div class="detail-grid"><section><h3>Your original note</h3><p class="quote">${esc(r.whySaved)}</p>
       ${r.ai?.summary ? `<div class="notice"><strong>AI summary of the page text</strong><p>${esc(r.ai.summary)}</p><p class="help">Generated by AI when you saved this link. It may miss or misstate details; open the original to check.</p></div>` : '<div class="notice"><strong>No AI summary</strong><p>No summary has been generated for this source. Any excerpt or takeaway below is supplied by you and has not been verified by HiveMind.</p></div>'}
       ${[...new Set([...(r.tags || []),...(r.ai?.tags || [])])].length ? `<p class="tag-row">${[...new Set([...(r.tags || []),...(r.ai?.tags || [])])].map(t => `<span class="tag">${esc(t)}</span>`).join('')}</p>` : ''}</section>
@@ -92,18 +130,15 @@
   function render() {
     cleanup?.(); cleanup = null;
     let hash;
-    try { hash = decodeURIComponent(location.hash.slice(1) || 'library'); } catch { missing(); return; }
+    try { hash = decodeURIComponent(location.hash.slice(1) || 'home'); } catch { missing(); return; }
     if (hash === 'app') { app.focus(); return; }
     const [page,...rest] = hash.split('/'), value = rest.join('/');
-    document.querySelectorAll('[data-nav]').forEach(el => {
-      if (el.dataset.nav === page || (['save','edit','details'].includes(page) && el.dataset.nav === 'library')) el.setAttribute('aria-current','page');
-      else el.removeAttribute('aria-current');
-    });
-    document.querySelectorAll('[data-mind]').forEach(el=>{if(page==='mind'&&el.dataset.mind===value)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
+    drawNav(page,value);
     app.classList.toggle('graph-page',page === 'graph');
     try {
       const snapshot = C.readLibrary(localStorage);
-      if (page === 'save' || page === 'edit') editor(snapshot,page === 'edit' ? value : null);
+      if (page === 'home') home(snapshot.records);
+      else if (page === 'save' || page === 'edit') editor(snapshot,page === 'edit' ? value : null);
       else if (page === 'details') details(snapshot.records,value,snapshot);
       else if (page === 'account') cleanup = window.HiveMindAccount.mountAccount({root:app});
       else if (page === 'import') cleanup = window.HiveMindImport.mountImport({root:app,snapshot,onDone:message => { savedNotice = message; if (location.hash === '#library') render(); else location.hash = '#library'; }});
@@ -114,7 +149,7 @@
         cleanup = window.attachSemanticSearch({query:value,records:snapshot.records,renderCard:card,root:app.querySelector('#search-workspace')});
         document.getElementById('global-query').value = value;
       } else if (page === 'graph') {
-        app.innerHTML = head('Knowledge Graph','Explore how your saved sources connect through your research projects.') + '<section id="knowledge-workspace"></section>';
+        app.innerHTML = head('Knowledge Graph','Explore how your saved sources connect, and where to look next.',false) + '<section id="knowledge-workspace"></section>';
         cleanup = window.mountKnowledgeGraph({records:snapshot.records,root:app.querySelector('#knowledge-workspace')});
       } else library(snapshot.records);
     } catch (error) { app.innerHTML = head('Library unavailable','Your stored data has not been cleared or replaced.',false) + `<p class="notice error" role="alert">${esc(error.message)}</p>`; }
