@@ -128,7 +128,11 @@ window.attachSemanticSearch = function ({ query, records, renderCard, root }) {
       results.innerHTML = cards.length ? cards.join('') : '<div class="empty"><h2>Nothing matched</h2><p>Try describing the idea, feeling or topic differently. If you just imported sources, give search a moment and try again.</p></div>';
       status.textContent = `${semanticCount} by meaning, ${cards.length - semanticCount} more by word match for “${q}”. AI ranks your saved notes, titles and tags; it does not read full articles.`;
     } catch (error) {
-      if (!disposed && ticket === sequence && root.isConnected) { results.replaceChildren(); status.textContent = error.message; }
+      if (!disposed && ticket === sequence && root.isConnected) {
+        // Smart search is an enhancement; the library must stay searchable when it is down or disabled.
+        wordSearch(q);
+        status.textContent = `${error.name === 'AbortError' ? 'Smart search timed out.' : error.message} Showing word matches instead. ${status.textContent}`;
+      }
     } finally { if (ticket === sequence && !disposed) button.disabled = false; }
   }
   form.addEventListener('submit', submit); count();
