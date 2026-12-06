@@ -13,6 +13,7 @@
   function drawNav(page,value) {
     const section = sectionOf(page);
     document.body.classList.toggle('home',page === 'home');
+    document.body.classList.toggle('welcome',page === 'welcome');
     const key = page === 'mind' ? (/^(project|area)\//.test(value) ? 'mind/projects' : `mind/${value}`) : ['details','edit'].includes(page) ? 'library' : page;
     for (const [name,links] of Object.entries(SECTIONS)) {
       const main = document.querySelector(`[data-section="${name}"]`), sub = document.querySelector(`[data-sub="${name}"]`), active = name === section;
@@ -20,6 +21,18 @@
       sub.hidden = !active;
       sub.innerHTML = active ? links.map(([label,link,id]) => `<a href="${link}"${id && id === key ? ' aria-current="page"' : ''}>${label}</a>`).join('') : '';
     }
+  }
+  // First-visit choice: log in, create an account, or carry on as a guest.
+  function welcome() {
+    app.innerHTML = `<section class="welcome"><svg class="home-brain" aria-hidden="true" viewBox="0 0 48 48"><use href="#brain-half"/><use href="#brain-half" transform="matrix(-1 0 0 1 48 0)"/><path d="M24 9V39"/></svg>
+      <h1>Welcome to HiveMind</h1>
+      <p class="welcome-lead">Save the links you care about. Find them again by what you remember, not by the title.</p>
+      <div class="welcome-options">
+        <article class="card"><h2>Log in</h2><p>Welcome back. Your bookmarks and research are waiting.</p><a class="button secondary" href="#account/login">Log in</a></article>
+        <article class="card featured"><h2>Create an account</h2><p>Keep your bookmarks on every device and unlock AI search and chat.</p><a class="button" href="#account/signup">Create account</a></article>
+        <article class="card"><h2>Continue as guest</h2><p>Try it right now. Your bookmarks stay on this device only.</p><button type="button" class="secondary" data-account="guest">Continue as guest</button></article>
+      </div>
+      <ul class="welcome-points"><li><strong>Save</strong> a link with one paste.</li><li><strong>Search</strong> by meaning, not exact words.</li><li><strong>Connect</strong> ideas in a knowledge graph and research projects.</li></ul></section>`;
   }
   function home(records) {
     const projects = [...new Set(records.map(r => (r.project || '').trim()).filter(Boolean))].slice(0,4);
@@ -160,7 +173,8 @@
       if (page === 'home') home(snapshot.records);
       else if (page === 'save' || page === 'edit') editor(snapshot,page === 'edit' ? value : null,page === 'save' ? value : '');
       else if (page === 'details') details(snapshot.records,value,snapshot);
-      else if (page === 'account') cleanup = window.HiveMindAccount.mountAccount({root:app});
+      else if (page === 'welcome') welcome();
+      else if (page === 'account') cleanup = window.HiveMindAccount.mountAccount({root:app,view:value});
       else if (page === 'import') cleanup = window.HiveMindImport.mountImport({root:app,snapshot,onDone:message => { savedNotice = message; if (location.hash === '#library') render(); else location.hash = '#library'; }});
       else if (page === 'mind') {
         // Overview and Projects are the guided flow; the older PARA pages stay reachable by direct link.
@@ -194,5 +208,13 @@
     const warning = document.createElement('p'); warning.className = 'notice'; warning.setAttribute('role','alert');
     warning.textContent = 'Your library changed in another tab. Reload before saving or searching. Unsaved form text is still here.'; app.prepend(warning);
   });
-  render();
+  // A first-time visitor who is not signed in sees the welcome choices before anything else.
+  async function start() {
+    const account = window.HiveMindAccount;
+    if ((location.hash && location.hash !== '#') || localStorage.getItem(account?.GUEST_KEY || 'mccarthy-guest-ok')) { render(); return; }
+    app.innerHTML = '<p class="help" role="status">Loading…</p>';
+    await Promise.race([account?.ready?.(), new Promise(resolve => setTimeout(resolve,2000))]);
+    if (account?.available && !account.user) location.hash = '#welcome'; else render();
+  }
+  start();
 })();

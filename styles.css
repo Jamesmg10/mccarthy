@@ -59,6 +59,8 @@
 .chat-suggestions{display:flex;flex-direction:column;gap:.5rem;align-items:flex-start}
 .chat-suggestions button{text-align:left;font-size:.88rem}
 .chat-thinking{color:var(--muted);font-style:italic;margin:0}
+.chat-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
+.chat-actions .button{padding:.35rem .75rem;font-size:.85rem;min-height:0}
 .chat-form{display:flex;gap:.5rem;padding:.9rem 1.1rem;border-top:1px solid var(--line);align-items:flex-end}
 .chat-form textarea{flex:1;resize:none;min-height:0}
 
@@ -138,6 +140,26 @@ body.home #global-search{visibility:hidden}
 .danger-zone{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line)}
 .advanced-notes{margin-top:1.5rem}
 .main-area main section>h2{margin-top:1.8rem}
+
+/* Welcome, guest prompts and account forms. */
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+body.welcome .rail,body.welcome .topbar,body.welcome footer{display:none}
+body.welcome .app-shell{display:block}
+body.welcome #chat-toggle{display:none}
+.welcome{max-width:980px;margin:0 auto;padding:3.5rem 0 2rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:1.1rem}
+.welcome h1{font-size:2.6rem;margin:0}
+.welcome-lead{font-size:1.2rem;color:var(--muted);max-width:560px;margin:0}
+.welcome-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;width:100%;margin:1.2rem 0 .5rem;text-align:left}
+.welcome-options .card{display:flex;flex-direction:column;gap:.6rem}
+.welcome-options .card h2{margin:0}
+.welcome-options .card p{margin:0;color:var(--muted);flex:1}
+.welcome-options .card .button,.welcome-options .card button{width:100%;justify-content:center;text-align:center}
+.welcome-options .featured{border:2px solid var(--forest)}
+.welcome-points{list-style:none;padding:0;margin:.5rem 0 0;display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:center;color:var(--muted)}
+.auth-switch{margin:1rem 0}
+.rail .account-slot .button{text-align:center}
+.rail .account-note{margin:0;font-size:.82rem;line-height:1.4}
+@media(max-width:800px){.welcome-options{grid-template-columns:1fr}.welcome h1{font-size:2rem}}
 .advanced-notes>summary{cursor:pointer;color:var(--forest);font-weight:600;padding:.5rem 0}
 @media(max-width:900px){.how-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:450px){.how-steps{grid-template-columns:1fr}.inline-form{flex-direction:column}}

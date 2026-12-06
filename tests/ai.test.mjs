@@ -63,6 +63,30 @@ test('chat answers from retrieved sources, reports citations and stores history'
   assert.equal((await call('chat', null, 'DELETE')).status, 200);
   assert.deepEqual((await (await call('chat')).json()).messages, []);
 });
+test('chat can explain HiveMind, gets the app guide, and only allows known navigation targets', async () => {
+  const { store, uid, log } = await setup();
+  const ai = { embedModel: 'fake', chatModel: 'c', async embed(t) { return { vectors: t.map(() => [1, 0]), tokens: 1 }; },
+    async chat(messages) { log.push(['chat', messages]); return { content: 'Click + Add bookmark and paste a link. [[go:add]] [[go:evil]] [[go:import]] [[go:add]]', tokens: 5 }; } };
+  const guided = createAi({ env, store, ai });
+  const cookie = `hm_session=${createToken(uid, env.SESSION_SECRET)}`;
+  const res = await guided(new Request(`${ORIGIN}/api/ai/chat`, { method: 'POST', headers: { origin: ORIGIN, cookie }, body: JSON.stringify({ message: 'How do I add a bookmark?' }) }));
+  const body = await res.json();
+  assert.deepEqual(body.actions, [{ label: 'Add a bookmark', hash: '#save' }, { label: 'Import bookmarks', hash: '#import' }]);
+  assert.ok(!body.answer.includes('[[') && body.answer.startsWith('Click + Add bookmark'));
+  const system = log.find(([kind]) => kind === 'chat')[1][0].content;
+  assert.match(system, /APP GUIDE/); assert.match(system, /How do I add a bookmark\?/);
+  assert.match(system, /go:add|\[\[go:add\]\]/);
+});
+test('chat still answers when the library is empty, so new users can ask how to start', async () => {
+  const store = createMemoryStore(), seen = [];
+  const ai = { embedModel: 'fake', chatModel: 'c', async embed(t) { return { vectors: t.map(() => [1, 0]), tokens: 1 }; },
+    async chat(messages) { seen.push(messages.at(-1).content); return { content: 'Start with + Add bookmark.', tokens: 2 }; } };
+  const handler = createAi({ env, store, ai });
+  const cookie = `hm_session=${createToken('empty-user', env.SESSION_SECRET)}`;
+  const res = await handler(new Request(`${ORIGIN}/api/ai/chat`, { method: 'POST', headers: { origin: ORIGIN, cookie }, body: JSON.stringify({ message: 'What is this?' }) }));
+  assert.equal(res.status, 200); assert.match(seen[0], /has not saved any bookmarks/);
+  assert.deepEqual((await res.json()).sources, []);
+});
 test('enrich returns an AI draft from page text and falls back when a page is unreadable', async () => {
   const page = { html: '<title>Hello</title><meta name="description" content="About things"><body><p>Body text</p></body>' };
   const good = await setup({ getPage: async () => page });

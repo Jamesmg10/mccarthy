@@ -21,6 +21,13 @@ Status: code and offline tests complete; not yet verified on a live Netlify depl
 - **Guided research:** My Research → Projects walks you through creating a project, adding areas,
   gathering suggested bookmarks as resources, and archiving what you are done with. Research is
   stored with your account and syncs like bookmarks.
+- **Get started page:** first-time visitors who are not signed in choose Log in, Create account or
+  Continue as guest. Logging out returns here. Guests see Create account and Log in buttons at the
+  bottom of the sidebar.
+- **Ask HiveMind assistant:** explains what HiveMind is and how to use it, with buttons that open the
+  right page. Guests get answers from a built-in guide (`app-guide.json`, no login or AI cost). Signed-in
+  users get the AI chat, which uses the same guide plus their saved bookmarks. To change what the
+  assistant knows about the app, edit `app-guide.json`.
 - **Accounts:** sign up or log in with email and password. Bookmarks are stored in Netlify Blobs,
   so they are still there after you log out and back in, on any device. Guest bookmarks are
   merged into the account at login.

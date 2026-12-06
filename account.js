@@ -3,11 +3,12 @@
 (function (root) {
   'use strict';
   const C = root.HiveMindCore, esc = C.escapeHTML;
-  const OWNER_KEY = 'mccarthy-account-owner', REV_KEY = 'mccarthy-account-revision';
+  const OWNER_KEY = 'mccarthy-account-owner', REV_KEY = 'mccarthy-account-revision', GUEST_KEY = 'mccarthy-guest-ok';
   const stamp = r => r.updatedAt || r.secondMind?.updatedAt || r.createdAt || '';
   const listeners = new Set();
   const state = { user: null, available: false, sync: 'idle', ready: false };
-  let timer = null, flushing = null;
+  let timer = null, flushing = null, readyResolve;
+  const readyPromise = new Promise(resolve => { readyResolve = resolve; });
 
   /** Server records first; local-only records are added; a shared id keeps the later edit. */
   function mergeRecords(server, local, { byUrl = false } = {}) {
@@ -91,16 +92,19 @@
     clearTimeout(timer); await flush();
     await request('/api/auth/logout', { method: 'POST', body: {} });
     // Bookmarks stay in the account; the shared-browser cache is removed.
-    for (const key of [C.KEY, R().KEY, OWNER_KEY, REV_KEY]) localStorage.removeItem(key);
-    state.user = null; setSync('idle'); rerender();
+    for (const key of [C.KEY, R().KEY, OWNER_KEY, REV_KEY, GUEST_KEY]) localStorage.removeItem(key);
+    state.user = null; setSync('idle'); go('#welcome');
   }
+  function go(hash) { if (root.location.hash === hash) rerender(); else root.location.hash = hash; }
+  function continueAsGuest() { localStorage.setItem(GUEST_KEY, '1'); go('#home'); }
   async function init() {
     try {
       const result = await request('/api/auth/me');
       state.available = result.ok && result.data && 'user' in result.data;
       if (state.available && result.data.user) await adopt(result.data.user);
     } catch { state.available = false; }
-    state.ready = true; emit(); if (state.user || root.location.hash === '#account') rerender();
+    state.ready = true; emit(); readyResolve();
+    if (state.user || root.location.hash.startsWith('#account')) rerender();
   }
 
   const statusText = { saving: 'Saving…', saved: 'Saved to your account', error: 'Offline — will retry', idle: '' };
@@ -109,43 +113,49 @@
     if (!state.available) { slot.innerHTML = state.ready ? '<span class="account-note">Saved on this device</span>' : ''; return; }
     slot.innerHTML = state.user
       ? `<span class="account-email">${esc(state.user.email)}</span><span class="sync-status" role="status">${esc(statusText[state.sync])}</span><button type="button" class="secondary" data-account="logout">Log out</button>`
-      : '<a class="button secondary" href="#account">Log in / Sign up</a>';
+      : '<p class="account-note">Browsing as a guest. Bookmarks stay on this device.</p><a class="button" href="#account/signup">Create account</a><a class="button secondary" href="#account/login">Log in</a>';
   }
 
-  function mountAccount({ root: host }) {
+  /** Log in and sign up share one simple form; `view` chooses which one is shown. */
+  function mountAccount({ root: host, view = '' }) {
+    const head = (title, text) => `<div class="page-head"><div><h1>${esc(title)}</h1>${text ? `<p>${esc(text)}</p>` : ''}</div></div>`;
     if (!state.available) {
-      host.innerHTML = '<div class="page-head"><div><p class="eyebrow">ACCOUNT</p><h1>Account</h1></div></div><p class="notice">Accounts need the hosted site. Your sources are saved in this browser.</p>';
+      host.innerHTML = head('Account', 'Accounts need the hosted site. Your bookmarks are saved in this browser.');
       return () => {};
     }
     if (state.user) {
-      host.innerHTML = `<div class="page-head"><div><p class="eyebrow">ACCOUNT</p><h1>You are signed in</h1><p>${esc(state.user.email)}</p></div></div>
-        <div class="card"><p>Your bookmarks are saved to your account. Log out and back in on any device and they will be here.</p><div class="actions"><a class="button" href="#library">Open My Library</a><button type="button" class="secondary" data-account="logout">Log out</button></div></div>`;
+      host.innerHTML = head('You are signed in', state.user.email) + `<div class="card"><p>Your bookmarks and research are saved to your account. Log out and back in on any device and they will be here.</p><div class="actions"><a class="button" href="#home">Start searching</a><button type="button" class="secondary" data-account="logout">Log out</button></div></div>`;
       return () => {};
     }
-    host.innerHTML = `<div class="page-head"><div><p class="eyebrow">ACCOUNT</p><h1>Log in or create an account</h1><p>Save your bookmarks to an account and get AI search, chat and graph links. Anything you saved as a guest on this device is added to your account.</p></div></div>
-      <form id="account-form" class="card editor" novalidate><div class="field"><label for="account-email">Email</label><input id="account-email" type="email" autocomplete="email" required maxlength="254"></div>
-      <div class="field"><label for="account-password">Password <span class="muted">(8 or more characters)</span></label><input id="account-password" type="password" autocomplete="current-password" required minlength="8" maxlength="200"></div>
-      <div id="account-error" role="alert"></div><div class="actions"><button type="submit" value="login">Log in</button><button type="submit" class="secondary" value="signup">Create account</button></div>
-      <p class="help">No email confirmation is needed yet. Do not reuse an important password on this prototype.</p></form>`;
+    const signup = view === 'signup';
+    host.innerHTML = head(signup ? 'Create your account' : 'Log in', signup ? 'Keep your bookmarks and research with you on any device, and unlock AI search and chat. Bookmarks you saved as a guest are added to your account.' : 'Welcome back. Your bookmarks will be right where you left them.') +
+      `<form id="account-form" class="card editor" novalidate><div class="field"><label for="account-email">Email</label><input id="account-email" type="email" autocomplete="email" required maxlength="254"></div>
+      <div class="field"><label for="account-password">Password <span class="muted">(8 or more characters)</span></label><input id="account-password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="8" maxlength="200"></div>
+      <div id="account-error" role="alert"></div><div class="actions"><button type="submit" value="${signup ? 'signup' : 'login'}">${signup ? 'Create account' : 'Log in'}</button></div>
+      ${signup ? '<p class="help">No email confirmation is needed yet. Do not reuse an important password on this prototype.</p>' : ''}</form>
+      <p class="auth-switch">${signup ? 'Already have an account? <a href="#account/login">Log in</a>' : 'New to HiveMind? <a href="#account/signup">Create an account</a>'} · <button type="button" class="link-button" data-account="guest">Continue as guest</button></p>`;
     const form = host.querySelector('#account-form'), error = host.querySelector('#account-error');
+    host.querySelector('#account-email').focus();
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      const action = event.submitter?.value || 'login', buttons = form.querySelectorAll('button');
-      buttons.forEach(b => { b.disabled = true; }); error.textContent = '';
-      try { await submit(action, form.elements['account-email'].value, form.elements['account-password'].value); root.location.hash = '#library'; }
-      catch (e) { error.innerHTML = `<p class="notice error">${esc(e.message)}</p>`; buttons.forEach(b => { b.disabled = false; }); }
+      const button = form.querySelector('button[type="submit"]'); button.disabled = true; error.textContent = '';
+      try { await submit(signup ? 'signup' : 'login', form.elements['account-email'].value, form.elements['account-password'].value); root.location.hash = '#home'; }
+      catch (e) { error.innerHTML = `<p class="notice error">${esc(e.message)}</p>`; button.disabled = false; }
     });
     return () => {};
   }
 
   listeners.add(drawSlot);
   root.HiveMindAccount = {
-    mergeRecords, queueSync, init, mountAccount, request, logout,
+    mergeRecords, queueSync, init, mountAccount, request, logout, continueAsGuest, GUEST_KEY, ready: () => readyPromise,
     get user() { return state.user; }, get available() { return state.available; },
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); }
   };
   if (typeof document !== 'undefined') {
-    document.addEventListener('click', event => { if (event.target.closest?.('[data-account="logout"]')) logout(); });
+    document.addEventListener('click', event => {
+      if (event.target.closest?.('[data-account="logout"]')) logout();
+      else if (event.target.closest?.('[data-account="guest"]')) continueAsGuest();
+    });
     root.addEventListener('online', () => { if (state.sync === 'error') flush(); });
     init();
   }
