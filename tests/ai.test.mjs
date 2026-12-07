@@ -87,6 +87,36 @@ test('chat still answers when the library is empty, so new users can ask how to 
   assert.equal(res.status, 200); assert.match(seen[0], /has not saved any bookmarks/);
   assert.deepEqual((await res.json()).sources, []);
 });
+test('connect explains related bookmarks, reuses saved reasons, and drops reasons when text changes', async () => {
+  const { store, uid } = await setup(); const calls = [];
+  const ai = { embedModel: 'fake-embed', chatModel: 'c', async embed(t) { return { vectors: t.map(vectorFor), tokens: 3 }; },
+    async chat(messages, options) { calls.push(options); const ids = [...messages.at(-1).content.matchAll(/^id: (\S+)$/gm)].map(m => m[1]);
+      return { content: JSON.stringify({ reasons: [...ids.map(id => ({ id, reason: `Both are about coding (${id}).` })), { id: 'not-a-candidate', reason: 'ignored' }] }), tokens: 9 }; } };
+  const handler = createAi({ env, store, ai });
+  const cookie = `hm_session=${createToken(uid, env.SESSION_SECRET)}`;
+  const connect = id => handler(new Request(`${ORIGIN}/api/ai/connect`, { method: 'POST', headers: { origin: ORIGIN, cookie }, body: JSON.stringify({ id }) }));
+  const first = await (await connect('a')).json();
+  assert.deepEqual(first.connections.map(c => c.id), ['c']);
+  assert.match(first.connections[0].reason, /Both are about coding \(c\)/);
+  assert.equal(calls.length, 1); assert.equal(calls[0].json, true);
+  await connect('a'); assert.equal(calls.length, 1);
+  const lib = (await store.read(`library/${uid}`)).data;
+  lib.records = lib.records.map(r => (r.id === 'c' ? { ...r, whySaved: 'Now a completely different note about coding qualitative data' } : r));
+  await store.write(`library/${uid}`, lib);
+  const edited = await (await connect('a')).json();
+  assert.equal(calls.length, 2); assert.match(edited.connections[0].reason, /coding/);
+  assert.equal((await connect('missing')).status, 404);
+  const links = await (await handler(new Request(`${ORIGIN}/api/ai/links`, { headers: { cookie } }))).json();
+  assert.match(links.edges[0].reason, /coding/);
+});
+test('connect still returns matches when the reason model fails or returns junk', async () => {
+  const { store, uid } = await setup();
+  const ai = { embedModel: 'fake-embed', chatModel: 'c', async embed(t) { return { vectors: t.map(vectorFor), tokens: 1 }; }, async chat() { return { content: 'not json', tokens: 1 }; } };
+  const handler = createAi({ env, store, ai });
+  const res = await handler(new Request(`${ORIGIN}/api/ai/connect`, { method: 'POST', headers: { origin: ORIGIN, cookie: `hm_session=${createToken(uid, env.SESSION_SECRET)}` }, body: JSON.stringify({ id: 'a' }) }));
+  assert.equal(res.status, 200); const body = await res.json();
+  assert.equal(body.connections[0].id, 'c'); assert.equal(body.connections[0].reason, '');
+});
 test('enrich returns an AI draft from page text and falls back when a page is unreadable', async () => {
   const page = { html: '<title>Hello</title><meta name="description" content="About things"><body><p>Body text</p></body>' };
   const good = await setup({ getPage: async () => page });

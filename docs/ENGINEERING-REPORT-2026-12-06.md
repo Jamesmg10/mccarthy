@@ -28,7 +28,7 @@ The professor's feedback said the prototype asked too much of the user, had no w
 - **Left sidebar** with the three sections and a **+ Add bookmark** button.
 - **Ask HiveMind assistant.** Guests get a built-in guide that explains the product and points to the right page, with no login and no AI cost. Signed-in users get an AI chat that answers questions about HiveMind and about their own bookmarks, citing the bookmarks it used.
 - **My Research:** create a project, add areas, gather suggested bookmarks as resources, archive and restore.
-- **Knowledge graph:** links from collections, shared tags, and AI-suggested similarity, drawn in different styles.
+- **Knowledge graph:** links from collections, shared tags, and AI-suggested similarity, drawn in different styles. Each time a signed-in user adds a bookmark, AI finds related bookmarks and writes a one-sentence reason for each, shown on the bookmark page and in the graph.
 
 ## What was verified
 

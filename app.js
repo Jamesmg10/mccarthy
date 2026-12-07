@@ -140,10 +140,27 @@
       ${[...new Set([...(r.tags || []),...(r.ai?.tags || [])])].length ? `<p class="tag-row">${[...new Set([...(r.tags || []),...(r.ai?.tags || [])])].map(t => `<span class="tag">${esc(t)}</span>`).join('')}</p>` : ''}</section>
       <aside class="detail-meta"><p><strong>Project</strong><br>${esc(r.project || 'Unassigned')}</p><p><strong>Saved</strong><br>${esc(date(r.createdAt))}</p><p><a href="${esc(C.safeURL(r.url))}" target="_blank" rel="noopener noreferrer">${esc(r.url)}</a></p></aside></div>
       ${C.recordIssue(r) ? `<p class="notice error">Not eligible for meaning-based search: ${esc(C.recordIssue(r))} Edit this source to correct it.</p>` : ''}
-      <div class="actions">${openLink(r,'')}<a class="button secondary" href="#edit/${encodeURIComponent(r.id)}">Edit Source</a><a class="button secondary" href="#graph">Explore graph</a>${window.HiveMindAccount?.user ? '<button type="button" class="secondary" id="chat-about">Ask AI about this</button>' : ''}</div></article><div id="research-placement"></div><details class="advanced-notes"><summary>Advanced notes (optional)</summary><div id="second-mind-editor"></div></details>`;
+      <div class="actions">${openLink(r,'')}<a class="button secondary" href="#edit/${encodeURIComponent(r.id)}">Edit Source</a><a class="button secondary" href="#graph">Explore graph</a>${window.HiveMindAccount?.user ? '<button type="button" class="secondary" id="chat-about">Ask AI about this</button>' : ''}</div></article><div id="related-bookmarks"></div><div id="research-placement"></div><details class="advanced-notes"><summary>Advanced notes (optional)</summary><div id="second-mind-editor"></div></details>`;
+    mountRelated(app.querySelector('#related-bookmarks'),r);
     mountPlacement(app.querySelector('#research-placement'),r);
     app.querySelector('#chat-about')?.addEventListener('click',() => window.HiveMindChat.open({focusId:r.id,prompt:`What is "${r.title}" about, and how does it connect to my other saved sources?`}));
     cleanup = window.mountSecondMindEditor({root:app.querySelector('#second-mind-editor'),snapshot,record:r,onSaved:()=>{savedNotice='Second Mind notes saved in this browser.';render();}});
+  }
+  // Every time a bookmark is added (and when one is opened), AI finds the closest bookmarks and says why they relate.
+  async function mountRelated(host,record) {
+    const A = window.HiveMindAccount;
+    if (!A?.user) { host.innerHTML = A?.available ? '<section class="card"><h2>Related bookmarks</h2><p class="help"><a href="#account/signup">Create an account</a> and HiveMind will connect each new bookmark to related ones using AI.</p></section>' : ''; return; }
+    host.innerHTML = '<section class="card"><h2>Related bookmarks</h2><p class="help" role="status">Finding related bookmarks…</p></section>';
+    let html;
+    try {
+      await A.flushNow();
+      const result = await A.request('/api/ai/connect',{method:'POST',body:{id:record.id}});
+      if (!result.ok) throw new Error(result.data?.error || 'Related bookmarks are unavailable right now.');
+      const list = result.data.connections;
+      html = list.length ? `<ul class="discover">${list.map(c => `<li><a href="#details/${encodeURIComponent(c.id)}">${esc(c.title)}</a> <span class="tag">similarity ${esc(c.score)}</span>${c.reason ? `<br><span class="help">${esc(c.reason)} <em>(AI-generated)</em></span>` : ''}</li>`).join('')}</ul><p class="help">Suggested by AI from your notes. These are ideas to explore, not proof the sources agree. They also appear as dashed links in the <a href="#graph">knowledge graph</a>.</p>`
+        : '<p class="help">No close matches yet. As you add more bookmarks, related ones show up here and in the knowledge graph.</p>';
+    } catch (error) { html = `<p class="help">${esc(error.message)}</p>`; }
+    if (host.isConnected) host.innerHTML = `<section class="card"><h2>Related bookmarks</h2>${html}</section>`;
   }
   function mountPlacement(host,record) {
     const R = window.HiveMindResearch;

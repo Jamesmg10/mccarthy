@@ -7,7 +7,7 @@
   const stamp = r => r.updatedAt || r.secondMind?.updatedAt || r.createdAt || '';
   const listeners = new Set();
   const state = { user: null, available: false, sync: 'idle', ready: false };
-  let timer = null, flushing = null, readyResolve;
+  let timer = null, flushing = null, dirty = false, readyResolve;
   const readyPromise = new Promise(resolve => { readyResolve = resolve; });
 
   /** Server records first; local-only records are added; a shared id keeps the later edit. */
@@ -48,7 +48,7 @@
         let result;
         try { result = await request('/api/library', { method: 'PUT', body: { baseRevision: revision(), records: readLocal(), research: readResearch() } }); }
         catch { setSync('error'); return; }
-        if (result.ok) { localStorage.setItem(REV_KEY, String(result.data.revision)); setSync('saved'); return; }
+        if (result.ok) { localStorage.setItem(REV_KEY, String(result.data.revision)); dirty = false; setSync('saved'); return; }
         if (result.status === 409 && result.data?.library) {
           writeLocal(mergeRecords(result.data.library.records, readLocal()));
           writeResearch(R().merge(result.data.library.research, readResearch()));
@@ -63,9 +63,12 @@
   }
   function queueSync() {
     if (!state.user) return;
-    clearTimeout(timer); setSync('saving');
+    dirty = true; clearTimeout(timer); setSync('saving');
     timer = setTimeout(flush, 700);
   }
+
+  /** Pushes pending changes now, so server-side AI sees what was just saved. Does nothing when nothing changed. */
+  async function flushNow() { clearTimeout(timer); if (dirty) await flush(); }
 
   async function adopt(user) {
     state.user = user;
@@ -147,7 +150,7 @@
 
   listeners.add(drawSlot);
   root.HiveMindAccount = {
-    mergeRecords, queueSync, init, mountAccount, request, logout, continueAsGuest, GUEST_KEY, ready: () => readyPromise,
+    mergeRecords, queueSync, flushNow, init, mountAccount, request, logout, continueAsGuest, GUEST_KEY, ready: () => readyPromise,
     get user() { return state.user; }, get available() { return state.available; },
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); }
   };

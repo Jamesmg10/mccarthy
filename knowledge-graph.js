@@ -70,7 +70,7 @@ window.mountKnowledgeGraph = function ({ records, root }) {
       }
     }
     if (show.ai && ai.state === 'ready') {
-      for (const e of ai.edges) if (byId.has(`source:${e.a}`) && byId.has(`source:${e.b}`)) add({ a: `source:${e.a}`, b: `source:${e.b}`, kind: 'ai', score: e.score, label: `AI-suggested similarity ${e.score}` });
+      for (const e of ai.edges) if (byId.has(`source:${e.a}`) && byId.has(`source:${e.b}`)) add({ a: `source:${e.a}`, b: `source:${e.b}`, kind: 'ai', score: e.score, label: e.reason ? `${e.reason} (AI-generated; similarity ${e.score})` : `AI-suggested similarity ${e.score}` });
     }
     const degree = new Map(nodes.map(n => [n.id, 0])), members = new Map();
     for (const l of links) { degree.set(l.a, degree.get(l.a) + 1); degree.set(l.b, degree.get(l.b) + 1); }
