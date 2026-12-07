@@ -65,6 +65,9 @@
     { "id": "limits", "q": "Are there limits?", "keywords": ["limit", "limits", "maximum", "max", "many", "quota", "cost", "free", "allowance"],
       "a": "A library holds up to 1,000 bookmarks, and the AI features look at the 300 most recent. Each person also has a daily AI allowance, so heavy use may pause AI until the next day.",
       "go": [] },
+    { "id": "verify-email", "q": "Why do I need to confirm my email?", "keywords": ["confirm", "confirmation", "verify", "verification", "verified", "email", "inbox", "link", "spam", "expired", "resend"],
+      "a": "When you create an account, HiveMind emails you a confirmation link so we know the address is yours. Open the link to finish and you are signed in. The link works once and expires after 24 hours. If it did not arrive, check your spam folder, then use Send the link again on the log in page. You can keep using HiveMind as a guest in the meantime.",
+      "go": ["login", "signup"] },
     { "id": "reset", "q": "I forgot my password", "keywords": ["forgot", "forget", "reset", "password", "recover", "locked"],
       "a": "Password reset is not available yet in this prototype. In the meantime you can create a new account with a different email.",
       "go": ["signup"] }

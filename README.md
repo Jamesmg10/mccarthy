@@ -28,7 +28,9 @@ Status: code and offline tests complete; not yet verified on a live Netlify depl
   right page. Guests get answers from a built-in guide (`app-guide.json`, no login or AI cost). Signed-in
   users get the AI chat, which uses the same guide plus their saved bookmarks. To change what the
   assistant knows about the app, edit `app-guide.json`.
-- **Accounts:** sign up or log in with email and password. Bookmarks are stored in Netlify Blobs,
+- **Accounts:** sign up or log in with email and password. When an email provider is configured, new
+  accounts must confirm their email with a single-use link (valid 24 hours) before they can log in;
+  see "Email verification setup" below. Bookmarks are stored in Netlify Blobs,
   so they are still there after you log out and back in, on any device. Guest bookmarks are
   merged into the account at login.
 
@@ -58,6 +60,22 @@ the app still works as a guest on this device.
 3. Netlify Blobs needs no extra configuration on a deployed site.
 4. Set a spend limit on the OpenAI project. The per-user daily allowance is a safeguard, not a billing cap.
 
+## Email verification setup
+
+Verification switches on by itself once `EMAIL_FROM` and one provider key are set. Until then, new
+accounts are active immediately and no email is sent.
+
+1. Pick a provider and create an API key:
+   - **Brevo** (`BREVO_API_KEY`): works with one verified sender address, no domain needed. The simplest
+     choice for a class project.
+   - **Resend** (`RESEND_API_KEY`): needs a domain you control, otherwise it only delivers to the account owner.
+2. In Netlify, set `EMAIL_FROM` (for example `HiveMind <you@example.com>`, and it must be the verified
+   sender) and the provider key. Optionally set `SITE_URL` to the public address used in the links.
+3. Redeploy, then sign up with a real address and confirm that the email arrives.
+4. To turn verification off again, remove the keys or set `REQUIRE_EMAIL_VERIFICATION=false`.
+
+Accounts created before verification existed keep working without confirming.
+
 ## How it works
 
 | Piece | Where |
@@ -73,7 +91,7 @@ the app still works as a guest on this device.
 
 ## Known limits
 
-- No email verification or password reset yet.
+- No password reset yet. Email verification is built but only active once an email provider is configured.
 - AI summaries come from the first part of a page's text. Pages that block fetching fall back to
   the domain and your own note. The summary is labeled as AI-generated.
 - AI-suggested links use an uncalibrated similarity cutoff. They are prompts to explore, not

@@ -6,7 +6,7 @@
   const OWNER_KEY = 'mccarthy-account-owner', REV_KEY = 'mccarthy-account-revision', GUEST_KEY = 'mccarthy-guest-ok';
   const stamp = r => r.updatedAt || r.secondMind?.updatedAt || r.createdAt || '';
   const listeners = new Set();
-  const state = { user: null, available: false, sync: 'idle', ready: false };
+  const state = { user: null, available: false, verification: false, sync: 'idle', ready: false };
   let timer = null, flushing = null, dirty = false, readyResolve;
   const readyPromise = new Promise(resolve => { readyResolve = resolve; });
 
@@ -88,9 +88,11 @@
 
   async function submit(action, email, password) {
     const result = await request(`/api/auth/${action}`, { method: 'POST', body: { email, password } });
-    if (!result.ok) throw new Error(result.data?.error || 'Account service unavailable.');
-    await adopt(result.data.user); rerender();
+    if (!result.ok) throw Object.assign(new Error(result.data?.error || 'Account service unavailable.'), { code: result.data?.code });
+    if (result.data.pendingVerification) return { pending: true, email: result.data.email || email, emailSent: result.data.emailSent !== false };
+    await adopt(result.data.user); rerender(); return { pending: false };
   }
+  const resendLink = email => request('/api/auth/resend', { method: 'POST', body: { email } });
   async function logout() {
     clearTimeout(timer); await flush();
     await request('/api/auth/logout', { method: 'POST', body: {} });
@@ -104,6 +106,7 @@
     try {
       const result = await request('/api/auth/me');
       state.available = result.ok && result.data && 'user' in result.data;
+      state.verification = !!result.data?.verification;
       if (state.available && result.data.user) await adopt(result.data.user);
     } catch { state.available = false; }
     state.ready = true; emit(); readyResolve();
@@ -117,6 +120,45 @@
     slot.innerHTML = state.user
       ? `<span class="account-email">${esc(state.user.email)}</span><span class="sync-status" role="status">${esc(statusText[state.sync])}</span><button type="button" class="secondary" data-account="logout">Log out</button>`
       : '<p class="account-note">Browsing as a guest. Bookmarks stay on this device.</p><a class="button" href="#account/signup">Create account</a><a class="button secondary" href="#account/login">Log in</a>';
+  }
+
+  /** Shown after signup when the account must be confirmed by email. */
+  function checkEmail(host, { email, emailSent }) {
+    host.innerHTML = `<div class="page-head"><div><h1>Check your email</h1><p>We sent a confirmation link to <strong>${esc(email)}</strong>. Open it to finish creating your account. The link works once and expires in 24 hours.</p></div></div>
+      <div class="card">${emailSent ? '' : '<p class="notice error" role="alert">We could not send the email just now. Use the button below to try again.</p>'}
+      <p class="help">Nothing there? Check your spam folder, then request a new link.</p>
+      <div class="actions"><button type="button" id="resend-now" class="secondary">Send the link again</button><a class="button secondary" href="#account/signup">Use a different email</a></div>
+      <p class="help" id="resend-status" role="status"></p></div>
+      <p class="auth-switch"><button type="button" class="link-button" data-account="guest">Continue as guest for now</button></p>`;
+    const button = host.querySelector('#resend-now'), status = host.querySelector('#resend-status');
+    let wait = 0, timer2 = null;
+    const tick = () => { if (!host.isConnected) { clearInterval(timer2); return; } wait--; button.disabled = wait > 0; button.textContent = wait > 0 ? `Send again in ${wait}s` : 'Send the link again'; if (wait <= 0) clearInterval(timer2); };
+    button.addEventListener('click', async () => {
+      button.disabled = true; await resendLink(email);
+      status.textContent = 'If that account is waiting for confirmation, a new link is on its way.';
+      wait = 61; clearInterval(timer2); timer2 = setInterval(tick, 1000); tick();
+    });
+  }
+
+  /** The page the emailed link opens. It confirms with a POST, so a mail scanner that only fetches the URL cannot use up the link. */
+  async function mountVerify({ root: host, token }) {
+    host.innerHTML = '<div class="page-head"><div><h1>Confirming your email…</h1></div></div>';
+    let cancelled = false;
+    await readyPromise;
+    if (cancelled || !host.isConnected) return () => {};
+    if (!state.available) { host.innerHTML = '<div class="page-head"><div><h1>Confirmation unavailable</h1><p>Accounts need the hosted site.</p></div></div>'; return () => {}; }
+    const result = await request('/api/auth/verify', { method: 'POST', body: { token } }).catch(() => null);
+    if (!host.isConnected) return () => {};
+    if (result?.ok) {
+      await adopt(result.data.user);
+      // No re-render here: the page would run again and try to reuse the single-use link.
+      host.innerHTML = '<div class="page-head"><div><h1>Email confirmed</h1><p>Your account is ready and you are signed in.</p></div></div><div class="actions"><a class="button" href="#home">Start searching</a></div>';
+    } else if (state.user) {
+      host.innerHTML = `<div class="page-head"><div><h1>You are already signed in</h1><p>This link was already used, so your email is confirmed.</p></div></div><div class="actions"><a class="button" href="#home">Start searching</a></div>`;
+    } else {
+      host.innerHTML = `<div class="page-head"><div><h1>This link did not work</h1><p>${esc(result?.data?.error || 'We could not confirm your email. Check your connection and try again.')}</p></div></div><div class="actions"><a class="button" href="#account/login">Log in to get a new link</a></div>`;
+    }
+    return () => { cancelled = true; };
   }
 
   /** Log in and sign up share one simple form; `view` chooses which one is shown. */
@@ -135,22 +177,35 @@
       `<form id="account-form" class="card editor" novalidate><div class="field"><label for="account-email">Email</label><input id="account-email" type="email" autocomplete="email" required maxlength="254"></div>
       <div class="field"><label for="account-password">Password <span class="muted">(8 or more characters)</span></label><input id="account-password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="8" maxlength="200"></div>
       <div id="account-error" role="alert"></div><div class="actions"><button type="submit" value="${signup ? 'signup' : 'login'}">${signup ? 'Create account' : 'Log in'}</button></div>
-      ${signup ? '<p class="help">No email confirmation is needed yet. Do not reuse an important password on this prototype.</p>' : ''}</form>
+      ${signup ? `<p class="help">${state.verification ? 'We will email you a link to confirm your address. ' : ''}Do not reuse an important password on this prototype.</p>` : ''}</form>
       <p class="auth-switch">${signup ? 'Already have an account? <a href="#account/login">Log in</a>' : 'New to HiveMind? <a href="#account/signup">Create an account</a>'} · <button type="button" class="link-button" data-account="guest">Continue as guest</button></p>`;
     const form = host.querySelector('#account-form'), error = host.querySelector('#account-error');
     host.querySelector('#account-email').focus();
+    const unverified = email => {
+      error.innerHTML = `<p class="notice error">Please confirm your email first. We sent a link to ${esc(email)}.</p><div class="actions"><button type="button" class="secondary" id="resend-now">Send the link again</button></div><p class="help" id="resend-status" role="status"></p>`;
+      host.querySelector('#resend-now').addEventListener('click', async event => {
+        event.currentTarget.disabled = true; await resendLink(email);
+        host.querySelector('#resend-status').textContent = 'If that account is waiting for confirmation, a new link is on its way. Check your spam folder too.';
+      });
+    };
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      const button = form.querySelector('button[type="submit"]'); button.disabled = true; error.textContent = '';
-      try { await submit(signup ? 'signup' : 'login', form.elements['account-email'].value, form.elements['account-password'].value); root.location.hash = '#home'; }
-      catch (e) { error.innerHTML = `<p class="notice error">${esc(e.message)}</p>`; button.disabled = false; }
+      const button = form.querySelector('button[type="submit"]'), email = form.elements['account-email'].value; button.disabled = true; error.textContent = '';
+      try {
+        const outcome = await submit(signup ? 'signup' : 'login', email, form.elements['account-password'].value);
+        if (outcome.pending) { checkEmail(host, outcome); return; }
+        root.location.hash = '#home';
+      } catch (e) {
+        if (e.code === 'unverified') { unverified(email.trim().toLowerCase()); button.disabled = false; return; }
+        error.innerHTML = `<p class="notice error">${esc(e.message)}</p>`; button.disabled = false;
+      }
     });
     return () => {};
   }
 
   listeners.add(drawSlot);
   root.HiveMindAccount = {
-    mergeRecords, queueSync, flushNow, init, mountAccount, request, logout, continueAsGuest, GUEST_KEY, ready: () => readyPromise,
+    mergeRecords, queueSync, flushNow, init, mountAccount, mountVerify, request, logout, continueAsGuest, GUEST_KEY, ready: () => readyPromise,
     get user() { return state.user; }, get available() { return state.available; },
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); }
   };
