@@ -1,13 +1,13 @@
 /** Per-user saved library: GET and PUT /api/library, with optimistic revisions. */
 import { defaultStore } from '../lib/store.mjs';
 import { cleanLibrary, cleanResearch } from '../lib/library.mjs';
-import { currentUserId, json, readJson, sameOrigin, secretConfigured } from '../lib/session.mjs';
+import { currentUserId, guard, json, readJson, sameOrigin, secretConfigured } from '../lib/session.mjs';
 
 const MAX_BODY = 4 * 1024 * 1024;
 const view = doc => ({ revision: doc?.revision || 0, records: doc?.records || [], research: doc?.research || { version: 1, projects: [] }, updatedAt: doc?.updatedAt || null });
 
 export function createHandler({ env = process.env, store = defaultStore(), now = () => new Date() } = {}) {
-  return async function handler(request) {
+  return guard(async function handler(request) {
     if (!secretConfigured(env)) return json(503, { error: 'Accounts are not configured on this site.' });
     const userId = currentUserId(request, env);
     if (!userId) return json(401, { error: 'Log in to use your saved library.' });
@@ -28,7 +28,7 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
     const saved = await store.write(key, next, existing ? { etag: existing.etag } : { isNew: true });
     if (!saved) return json(409, { error: 'Your library changed elsewhere.', library: view((await store.read(key))?.data) });
     return json(200, view(next));
-  };
+  });
 }
 export default createHandler();
 export const config = { path: '/api/library' };

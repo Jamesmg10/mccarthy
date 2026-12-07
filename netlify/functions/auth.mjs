@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { defaultStore } from '../lib/store.mjs';
 import { createMailer, verificationEmail } from '../lib/email.mjs';
 import { clearCookie, createToken, currentUserId, emailKey, hashPassword, json, normalizeEmail, readJson,
-  sameOrigin, secretConfigured, sessionCookie, validEmail, verifyPassword } from '../lib/session.mjs';
+  guard, sameOrigin, secretConfigured, sessionCookie, validEmail, verifyPassword } from '../lib/session.mjs';
 
 const PASSWORD_MIN = 8, PASSWORD_MAX = 200;
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000, RESEND_COOLDOWN_MS = 60 * 1000, MAX_SENDS_PER_DAY = 5;
@@ -34,7 +34,7 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
     catch { return { sent: false, reason: 'email' }; }
   }
 
-  return async function handler(request) {
+  return guard(async function handler(request) {
     if (!secretConfigured(env)) return json(503, { error: 'Accounts are not configured on this site.' });
     const action = new URL(request.url).pathname.split('/').filter(Boolean).pop();
     if (action === 'me' && request.method === 'GET') {
@@ -98,7 +98,7 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
       return json(403, { error: 'Please confirm your email first. Check your inbox for the link we sent.', code: 'unverified' });
     }
     return json(200, { user: publicUser(found) }, session(found));
-  };
+  });
 }
 export default createHandler();
 export const config = { path: '/api/auth/*', rateLimit: {

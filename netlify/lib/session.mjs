@@ -57,6 +57,15 @@ export function json(status, value, headers = {}) {
   }});
 }
 
+/** Turns an unexpected failure into a short JSON message; details go to the function log, never to the browser. */
+export const guard = handler => async request => {
+  try { return await handler(request); }
+  catch (error) {
+    console.error(JSON.stringify({ event: 'function_error', name: error?.name, message: String(error?.message).slice(0, 300) }));
+    return json(500, { error: 'Something went wrong on our side. Please try again in a moment.' });
+  }
+};
+
 /** State-changing requests must come from this site, which blocks cross-site form posts. */
 export function sameOrigin(request, env = {}) {
   const origin = request.headers.get('origin');

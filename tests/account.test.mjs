@@ -72,6 +72,18 @@ test('cross-site writes and forged or expired cookies are rejected', async () =>
   assert.equal(readToken(token, env.SESSION_SECRET, 1000 * 60 * 60 * 24 * 31), null);
   assert.equal(readToken(token.replace(/.$/, c => (c === 'a' ? 'b' : 'a')), env.SESSION_SECRET, 1000), null);
 });
+test('a storage failure returns a short message and never leaks internal details', async () => {
+  const broken = { async read() { throw new Error('Netlify Blobs could not write (Token expired) at /var/task/secret/path.js'); }, async write() { throw new Error('boom'); }, async remove() {} };
+  const handler = createAuth({ env, store: broken, mailer: { configured: false } });
+  const res = await handler(post('/api/auth/login', { email: 'a@example.com', password: 'long enough pw' }));
+  const text = await res.text();
+  assert.equal(res.status, 500); assert.match(text, /Something went wrong/);
+  assert.ok(!/Blobs|Token|\/var\/task|boom/.test(text));
+  const lib = createLibrary({ env, store: broken });
+  const cookie = `hm_session=${createToken('u1', env.SESSION_SECRET)}`;
+  const got = await lib(new Request(`${ORIGIN}/api/library`, { headers: { cookie } }));
+  assert.equal(got.status, 500); assert.ok(!/Blobs|Token|\/var\/task/.test(await got.text()));
+});
 test('accounts report unavailable when no session secret is configured', async () => {
   const handler = createAuth({ env: {}, store: createMemoryStore() });
   assert.equal((await handler(post('/api/auth/signup', { email: 'a@example.com', password: 'long enough pw' }))).status, 503);

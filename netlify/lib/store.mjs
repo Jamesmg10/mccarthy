@@ -36,13 +36,13 @@ export function createMemoryStore() {
   };
 }
 
-/** Connects on first use so importing a function outside Netlify (tests) does not throw. */
+/** Connects on each operation. Netlify gives every function invocation its own short-lived Blobs token, so a
+    connection kept between invocations in a warm function eventually fails with "Token expired". It also means
+    importing a function outside Netlify (tests) does not throw. */
 export function defaultStore() {
-  let real;
-  const use = () => (real ||= createBlobStore());
   return {
-    read: key => use().read(key),
-    write: (key, value, options) => use().write(key, value, options),
-    remove: key => use().remove(key)
+    read: key => createBlobStore().read(key),
+    write: (key, value, options) => createBlobStore().write(key, value, options),
+    remove: key => createBlobStore().remove(key)
   };
 }
