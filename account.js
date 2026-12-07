@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const C = root.HiveMindCore, esc = C.escapeHTML;
-  const OWNER_KEY = 'mccarthy-account-owner', REV_KEY = 'mccarthy-account-revision', GUEST_KEY = 'mccarthy-guest-ok';
+  const OWNER_KEY = 'mccarthy-account-owner', REV_KEY = 'mccarthy-account-revision';
   const stamp = r => r.updatedAt || r.secondMind?.updatedAt || r.createdAt || '';
   const listeners = new Set();
   const state = { user: null, available: false, verification: false, email: false, sync: 'idle', ready: false };
@@ -97,11 +97,11 @@
     clearTimeout(timer); await flush();
     await request('/api/auth/logout', { method: 'POST', body: {} });
     // Bookmarks stay in the account; the shared-browser cache is removed.
-    for (const key of [C.KEY, R().KEY, OWNER_KEY, REV_KEY, GUEST_KEY]) localStorage.removeItem(key);
+    for (const key of [C.KEY, R().KEY, OWNER_KEY, REV_KEY]) localStorage.removeItem(key);
     state.user = null; setSync('idle'); go('#welcome');
   }
   function go(hash) { if (root.location.hash === hash) rerender(); else root.location.hash = hash; }
-  function continueAsGuest() { localStorage.setItem(GUEST_KEY, '1'); go('#home'); }
+  function continueAsGuest() { go('#home'); }
   async function init() {
     try {
       const result = await request('/api/auth/me');
@@ -254,7 +254,7 @@
 
   listeners.add(drawSlot);
   root.HiveMindAccount = {
-    mergeRecords, queueSync, flushNow, init, mountAccount, mountVerify, mountReset, request, logout, continueAsGuest, GUEST_KEY, ready: () => readyPromise,
+    mergeRecords, queueSync, flushNow, init, mountAccount, mountVerify, mountReset, request, logout, continueAsGuest, ready: () => readyPromise,
     get user() { return state.user; }, get available() { return state.available; },
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); }
   };

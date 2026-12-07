@@ -146,7 +146,8 @@ body.home #global-search{visibility:hidden}
 body.welcome .rail,body.welcome .topbar,body.welcome footer{display:none}
 body.welcome .app-shell{display:block}
 body.welcome #chat-toggle{display:none}
-.welcome{max-width:980px;margin:0 auto;padding:3.5rem 0 2rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:1.1rem}
+.welcome{max-width:980px;margin:0 auto;padding:1.2rem 0 2rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.9rem}
+.welcome .home-brain{width:60px;height:60px}
 .welcome h1{font-size:2.6rem;margin:0}
 .welcome-lead{font-size:1.2rem;color:var(--muted);max-width:560px;margin:0}
 .welcome-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;width:100%;margin:1.2rem 0 .5rem;text-align:left}
@@ -155,7 +156,15 @@ body.welcome #chat-toggle{display:none}
 .welcome-options .card p{margin:0;color:var(--muted);flex:1}
 .welcome-options .card .button,.welcome-options .card button{width:100%;justify-content:center;text-align:center}
 .welcome-options .featured{border:2px solid var(--forest)}
-.welcome-points{list-style:none;padding:0;margin:.5rem 0 0;display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:center;color:var(--muted)}
+.welcome-how{margin:2rem 0 .2rem;font-size:.78rem;font-family:system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.welcome-steps{list-style:none;padding:0;margin:.8rem 0 1rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5rem;width:100%;text-align:center}
+.welcome-steps li{position:relative;display:flex;flex-direction:column;align-items:center;gap:.3rem}
+.welcome-steps strong{font-family:Georgia,serif;font-size:1.05rem}
+.welcome-steps li>span:last-child{color:var(--muted);font-size:.9rem;line-height:1.5;max-width:210px}
+.step-icon{display:flex;align-items:center;justify-content:center;width:72px;height:72px;border:1.5px solid var(--forest);border-radius:50%;background:var(--surface);margin-bottom:.4rem}
+.step-icon svg{width:34px;height:34px;fill:none;stroke:var(--forest);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.welcome-steps li:not(:last-child)::after{content:"";position:absolute;top:36px;left:calc(50% + 48px);width:calc(100% - 96px + 1.5rem);border-top:1.5px dashed var(--field-line)}
+@media(max-width:800px){.welcome-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.welcome-steps li:not(:last-child)::after{display:none}}
 .auth-switch{margin:1rem 0}
 .rail .account-slot .button{text-align:center}
 .rail .account-note{margin:0;font-size:.82rem;line-height:1.4}

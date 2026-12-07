@@ -7,7 +7,7 @@
   const SECTIONS = {
     library: [['All bookmarks','#library','library'],['Add a bookmark','#save','save'],['Import','#import','import']],
     research: [['Overview','#mind','mind/'],['Projects','#mind/projects','mind/projects']],
-    thoughts: [['Knowledge graph','#graph','graph'],['Second Mind','#mind','']]
+    thoughts: [['Knowledge graph','#graph','graph']]
   };
   const sectionOf = page => page === 'graph' ? 'thoughts' : page === 'mind' ? 'research' : ['library','save','edit','details','import'].includes(page) ? 'library' : null;
   function drawNav(page,value) {
@@ -32,7 +32,13 @@
         <article class="card featured"><h2>Create an account</h2><p>Keep your bookmarks on every device and unlock AI search and chat.</p><a class="button" href="#account/signup">Create account</a></article>
         <article class="card"><h2>Continue as guest</h2><p>Try it right now. Your bookmarks stay on this device only.</p><button type="button" class="secondary" data-account="guest">Continue as guest</button></article>
       </div>
-      <ul class="welcome-points"><li><strong>Save</strong> a link with one paste.</li><li><strong>Search</strong> by meaning, not exact words.</li><li><strong>Connect</strong> ideas in a knowledge graph and research projects.</li></ul></section>`;
+      <h2 class="welcome-how">How HiveMind works</h2>
+      <ol class="welcome-steps">
+        <li><span class="step-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6h20a2 2 0 0 1 2 2v34l-12-9-12 9V8a2 2 0 0 1 2-2z"/></svg></span><strong>1. Save</strong><span>Paste a link and, if you like, a note on why it matters.</span></li>
+        <li><span class="step-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="21" r="12"/><path d="M30 30l11 11"/></svg></span><strong>2. Retrieve</strong><span>Find it by what you remember: search by meaning, ask the AI, or browse.</span></li>
+        <li><span class="step-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14a2 2 0 0 1 2-2h10l4 5h18a2 2 0 0 1 2 2v19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/></svg></span><strong>3. Organize</strong><span>Turn bookmarks into research with projects, areas and resources.</span></li>
+        <li><span class="step-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 32l12-20 16 6M22 12l12 26M10 32l24 6"/><circle cx="10" cy="32" r="4"/><circle cx="22" cy="12" r="4"/><circle cx="38" cy="18" r="4"/><circle cx="34" cy="38" r="4"/></svg></span><strong>4. Explore</strong><span>See how your ideas connect in the knowledge graph.</span></li>
+      </ol></section>`;
   }
   function home(records) {
     const projects = [...new Set(records.map(r => (r.project || '').trim()).filter(Boolean))].slice(0,4);
@@ -228,9 +234,10 @@
     warning.textContent = 'Your library changed in another tab. Reload before saving or searching. Unsaved form text is still here.'; app.prepend(warning);
   });
   // A first-time visitor who is not signed in sees the welcome choices before anything else.
+  // The bare address always starts at the welcome page for anyone who is not signed in. Signed-in users go to search.
   async function start() {
     const account = window.HiveMindAccount;
-    if ((location.hash && location.hash !== '#') || localStorage.getItem(account?.GUEST_KEY || 'mccarthy-guest-ok')) { render(); return; }
+    if (location.hash && location.hash !== '#') { render(); return; }
     app.innerHTML = '<p class="help" role="status">Loading…</p>';
     await Promise.race([account?.ready?.(), new Promise(resolve => setTimeout(resolve,2000))]);
     if (account?.available && !account.user) location.hash = '#welcome'; else render();

@@ -31,6 +31,34 @@ Prepared December 6, 2026 by Engineering & Technology.
 
 The chat model is `gpt-4o-mini` and search uses `text-embedding-3-small`.
 
+### Which model powers which function
+
+HiveMind uses two OpenAI models. The **embedding model** (`text-embedding-3-small`, 512 dimensions) turns text into numeric fingerprints of meaning and never writes text. The **chat model** (`gpt-4o-mini`, low randomness) writes text: answers, drafts and reasons. Both are defaults that can be changed in Netlify with `OPENAI_EMBEDDING_MODEL` and `OPENAI_CHAT_MODEL`.
+
+| Function | Embedding model (fingerprints) | Chat model (writes text) | Needs login? |
+|---|---|---|---|
+| **Search by meaning** | Yes. Fingerprints every bookmark (cached) and the question, then ranks by similarity. | No | Yes |
+| **Ask AI chat about your bookmarks** | Yes. Picks the 6 most relevant bookmarks for the question. | Yes. Writes the answer from those bookmarks only, citing them (up to about 450 tokens). | Yes |
+| **Ask HiveMind as app guide** | Not for app questions. It still runs on the chat's bookmark lookup. | Yes. Answers from the built-in app guide and adds page buttons. | AI chat: yes. Guest guide: no model at all |
+| **Fill in a bookmark from a link** | No | Yes. Reads the start of the page text and drafts title, summary, tags, collection and note (about 400 tokens). | Yes |
+| **Connections when a bookmark is added** | Yes. Finds the top 5 closest bookmarks (similarity of at least 0.4). | Yes. Writes a one-sentence reason for the top 3, using only the two notes and summaries (about 350 tokens). | Yes |
+| **AI-suggested graph links** | Yes. Links each bookmark to its 2 closest (similarity of at least 0.4). | Only for saved reasons from the step above. | Yes |
+| **Suggested resources in My Research** | Yes, when signed in. Searches by meaning using the area, project and goal. | No | Partly. Word match works for guests. |
+| **Word search, shared-tag and collection links, guest guide** | No | No | No |
+
+Two more details. First, if a bookmark's text changes, its fingerprint is recomputed and any saved connection reason is dropped. Second, an older reviewer-code search at `/api/search` still exists and uses only the embedding model. The live chat model is assumed to be the default unless `OPENAI_CHAT_MODEL` was set in Netlify.
+
+### Models by feature
+
+| Feature | Model(s) | What `text-embedding-3-small` does | What `gpt-4o-mini` does |
+|---|---|---|---|
+| **Knowledge Graph** | `text-embedding-3-small` and `gpt-4o-mini` | Turns each bookmark into a fingerprint of its meaning and links each one to its 2 closest matches (dashed lines, similarity of at least 0.4). | Writes the one-sentence reason shown on an AI link (from the notes and summaries only). It also wrote the AI summary and any AI-drafted tags shown in the side panel, when the link was saved. |
+| **Search** | `text-embedding-3-small` | Compares your question with every bookmark's fingerprint to find matches by meaning, even with no shared words. | Not used. |
+| **Ask AI assistant** | `text-embedding-3-small` and `gpt-4o-mini` | Picks the 6 bookmarks most relevant to your question. | Writes the answer from those bookmarks only, citing them, and answers questions about how to use HiveMind with buttons to the right page. |
+| **Adding a bookmark** | `gpt-4o-mini` and `text-embedding-3-small` | Finds the 5 closest existing bookmarks for the "Related bookmarks" panel. | Reads the start of the page and drafts the title, summary, tags, collection and note. It also writes a reason for each of the top 3 related bookmarks. |
+| **My Research (suggested resources)** | `text-embedding-3-small` | Searches by meaning, using the area, project and goal, to suggest bookmarks to gather. Signed-in only. | Not used. |
+| **Word search, shared-tag and collection links, guest guide** | None | Not used. | Not used. |
+
 **Safeguards that grew with it:** the key stays on the server, each user has a daily limit, chat is told to answer only from the user's sources, AI summaries are labeled, and every feature has a non-AI fallback.
 
 **Not yet proven:** quality thresholds are guesses, cost per user is not measured, and OpenAI usage has not yet been matched to the dashboard.
