@@ -52,7 +52,7 @@ These are Engineering results, not independent acceptance testing.
 
 1. **OpenAI usage not yet matched to the dashboard.** Live AI calls succeeded, but the project dashboard we looked at showed no usage. The most likely cause is that the key in Netlify belongs to a different project. This needs a quick check of the API Keys page, and it affects which project's spend limit protects us.
 2. **No cost data yet.** We have not measured cost per user. A project-level spend limit should be confirmed before wider sharing.
-3. **Email verification is built but not yet switched on.** It activates once an email provider (Brevo or Resend) is configured in Netlify; until then new accounts work without it. **Password reset and account deletion are still missing.** The assistant tells users this honestly.
+3. **Account deletion is missing.** Email verification and password reset by email are built and live. Resetting a password does not sign out browsers that are already logged in. The assistant tells users about gaps honestly.
 4. **Four throwaway test accounts** exist on the live site from our checks, and there is no delete function to remove them.
 5. **A local settings file shows a secret value in a code editor.** If it was ever shared, it should be replaced.
 6. **AI similarity threshold is a guess** (0.4) and has not been tested against real judgments.

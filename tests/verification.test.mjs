@@ -102,3 +102,51 @@ test('email providers get correctly shaped requests and errors never leak provid
   assert.equal(createMailer({ env: { RESEND_API_KEY: 'rk' } }).configured, false);
   assert.match(message.html, /href="https:\/\/hive\.example\/#verify\/abc"/);
 });
+
+const forgot = (ctx, email = 'new@example.com') => ctx.auth(post('/api/auth/forgot', { email }));
+const resetToken = message => message.text.match(/#reset\/([A-Za-z0-9_-]+)/)[1];
+async function confirmed(ctx) {
+  await signup(ctx); await ctx.auth(post('/api/auth/verify', { token: ctx.tokenFrom(ctx.sent[0]) })); ctx.sent.length = 0; ctx.clock.t += 61 * 1000;
+}
+test('forgot password emails a one-hour link only for real accounts, with the same answer either way', async () => {
+  const ctx = setup(); await confirmed(ctx);
+  const known = await forgot(ctx), unknown = await forgot(ctx, 'nobody@example.com');
+  assert.equal(known.status, 200); assert.deepEqual(await known.json(), await unknown.json());
+  assert.equal(ctx.sent.length, 1); assert.equal(ctx.sent[0].subject, 'Reset your HiveMind password'); assert.equal(ctx.sent[0].to, 'new@example.com');
+  await forgot(ctx); assert.equal(ctx.sent.length, 1);
+});
+test('the reset link sets a new password, signs the user in, works once, and expires after an hour', async () => {
+  const ctx = setup(); await confirmed(ctx); await forgot(ctx);
+  const token = resetToken(ctx.sent[0]);
+  assert.equal((await ctx.auth(post('/api/auth/reset', { token, password: 'short' }))).status, 400);
+  const ok = await ctx.auth(post('/api/auth/reset', { token, password: 'a brand new password' }));
+  assert.equal(ok.status, 200); assert.match(ok.headers.get('set-cookie'), /hm_session=/);
+  assert.equal((await login(ctx)).status, 401);
+  assert.equal((await ctx.auth(post('/api/auth/login', { email: 'new@example.com', password: 'a brand new password' }))).status, 200);
+  assert.equal((await ctx.auth(post('/api/auth/reset', { token, password: 'another new password' }))).status, 400);
+  ctx.clock.t += 61 * 1000; await forgot(ctx); const late = resetToken(ctx.sent.at(-1));
+  ctx.clock.t += 61 * 60 * 1000;
+  assert.equal((await ctx.auth(post('/api/auth/reset', { token: late, password: 'too late password' }))).status, 400);
+});
+test('a reset link cannot be swapped with a confirmation link, and a newer reset link replaces the older one', async () => {
+  const ctx = setup(); await signup(ctx); const verifyToken = ctx.tokenFrom(ctx.sent[0]);
+  assert.equal((await ctx.auth(post('/api/auth/reset', { token: verifyToken, password: 'a brand new password' }))).status, 400);
+  ctx.clock.t += 61 * 1000; await forgot(ctx); const first = resetToken(ctx.sent.at(-1));
+  ctx.clock.t += 61 * 1000; await forgot(ctx); const second = resetToken(ctx.sent.at(-1));
+  assert.notEqual(first, second);
+  assert.equal((await ctx.auth(post('/api/auth/reset', { token: first, password: 'a brand new password' }))).status, 400);
+  assert.equal((await ctx.auth(post('/api/auth/verify', { token: second }))).status, 400);
+});
+test('resetting the password also completes a waiting email confirmation, so a locked-out user can recover', async () => {
+  const ctx = setup(); await signup(ctx); ctx.clock.t += 61 * 1000; await forgot(ctx);
+  assert.equal((await login(ctx)).status, 403);
+  const ok = await ctx.auth(post('/api/auth/reset', { token: resetToken(ctx.sent.at(-1)), password: 'recovered password' }));
+  assert.equal(ok.status, 200);
+  assert.equal((await ctx.auth(post('/api/auth/login', { email: 'new@example.com', password: 'recovered password' }))).status, 200);
+});
+test('forgot password sends nothing when no email provider is configured, and /me reports email availability', async () => {
+  const ctx = setup({ mailer: { configured: false, async send() { throw new Error('should not send'); } } });
+  await signup(ctx); assert.equal((await forgot(ctx)).status, 200);
+  assert.equal((await (await ctx.auth(new Request(`${ORIGIN}/api/auth/me`))).json()).email, false);
+  assert.equal((await (await setup().auth(new Request(`${ORIGIN}/api/auth/me`))).json()).email, true);
+});

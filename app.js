@@ -192,6 +192,7 @@
       else if (page === 'details') details(snapshot.records,value,snapshot);
       else if (page === 'welcome') welcome();
       else if (page === 'account') cleanup = window.HiveMindAccount.mountAccount({root:app,view:value});
+      else if (page === 'reset') { const stop = window.HiveMindAccount.mountReset({root:app,token:value}); cleanup = () => stop.then(fn => fn?.()); }
       else if (page === 'verify') { const stop = window.HiveMindAccount.mountVerify({root:app,token:value}); cleanup = () => stop.then(fn => fn?.()); }
       else if (page === 'import') cleanup = window.HiveMindImport.mountImport({root:app,snapshot,onDone:message => { savedNotice = message; if (location.hash === '#library') render(); else location.hash = '#library'; }});
       else if (page === 'mind') {

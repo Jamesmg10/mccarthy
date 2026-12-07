@@ -91,7 +91,7 @@ Accounts created before verification existed keep working without confirming.
 
 ## Known limits
 
-- No password reset yet. Email verification is built but only active once an email provider is configured.
+- No account deletion yet. Password reset works by email (needs the same email provider as verification). A reset does not sign out other browsers that are already logged in.
 - AI summaries come from the first part of a page's text. Pages that block fetching fall back to
   the domain and your own note. The summary is labeled as AI-generated.
 - AI-suggested links use an uncalibrated similarity cutoff. They are prompts to explore, not

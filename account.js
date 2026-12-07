@@ -6,7 +6,7 @@
   const OWNER_KEY = 'mccarthy-account-owner', REV_KEY = 'mccarthy-account-revision', GUEST_KEY = 'mccarthy-guest-ok';
   const stamp = r => r.updatedAt || r.secondMind?.updatedAt || r.createdAt || '';
   const listeners = new Set();
-  const state = { user: null, available: false, verification: false, sync: 'idle', ready: false };
+  const state = { user: null, available: false, verification: false, email: false, sync: 'idle', ready: false };
   let timer = null, flushing = null, dirty = false, readyResolve;
   const readyPromise = new Promise(resolve => { readyResolve = resolve; });
 
@@ -106,7 +106,7 @@
     try {
       const result = await request('/api/auth/me');
       state.available = result.ok && result.data && 'user' in result.data;
-      state.verification = !!result.data?.verification;
+      state.verification = !!result.data?.verification; state.email = !!result.data?.email;
       if (state.available && result.data.user) await adopt(result.data.user);
     } catch { state.available = false; }
     state.ready = true; emit(); readyResolve();
@@ -167,6 +167,32 @@
     return () => { cancelled = true; };
   }
 
+  /** The page the reset email opens. Like confirmation, it needs a real submit, so a link scanner cannot use it up. */
+  async function mountReset({ root: host, token }) {
+    await readyPromise;
+    if (!host.isConnected) return () => {};
+    if (!state.available) { host.innerHTML = '<div class="page-head"><div><h1>Reset unavailable</h1><p>Accounts need the hosted site.</p></div></div>'; return () => {}; }
+    host.innerHTML = `<div class="page-head"><div><h1>Choose a new password</h1><p>Pick a password of 8 or more characters. You will be signed in afterwards.</p></div></div>
+      <form id="reset-form" class="card editor" novalidate><div class="field"><label for="new-password">New password</label><input id="new-password" type="password" autocomplete="new-password" required minlength="8" maxlength="200"></div>
+      <div id="reset-error" role="alert"></div><div class="actions"><button type="submit">Set new password</button></div></form>`;
+    const form = host.querySelector('#reset-form'), error = host.querySelector('#reset-error');
+    host.querySelector('#new-password').focus();
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = form.querySelector('button'); button.disabled = true; error.textContent = '';
+      const result = await request('/api/auth/reset', { method: 'POST', body: { token, password: form.elements['new-password'].value } }).catch(() => null);
+      if (!host.isConnected) return;
+      if (result?.ok) {
+        await adopt(result.data.user);
+        host.innerHTML = '<div class="page-head"><div><h1>Password updated</h1><p>You are signed in.</p></div></div><div class="actions"><a class="button" href="#home">Start searching</a></div>';
+      } else {
+        error.innerHTML = `<p class="notice error">${esc(result?.data?.error || 'We could not reset your password. Check your connection and try again.')}</p>${result?.data?.code === 'invalid_token' ? '<p><a href="#account/forgot">Request a new link</a></p>' : ''}`;
+        button.disabled = false;
+      }
+    });
+    return () => {};
+  }
+
   /** Log in and sign up share one simple form; `view` chooses which one is shown. */
   function mountAccount({ root: host, view = '' }) {
     const head = (title, text) => `<div class="page-head"><div><h1>${esc(title)}</h1>${text ? `<p>${esc(text)}</p>` : ''}</div></div>`;
@@ -178,13 +204,30 @@
       host.innerHTML = head('You are signed in', state.user.email) + `<div class="card"><p>Your bookmarks and research are saved to your account. Log out and back in on any device and they will be here.</p><div class="actions"><a class="button" href="#home">Start searching</a><button type="button" class="secondary" data-account="logout">Log out</button></div></div>`;
       return () => {};
     }
+    if (view === 'forgot') {
+      if (!state.email) { host.innerHTML = head('Reset your password', 'Password reset by email is not set up on this site yet.') + '<p class="auth-switch"><a href="#account/login">Back to log in</a></p>'; return () => {}; }
+      host.innerHTML = head('Reset your password', 'Enter your email and we will send you a link to choose a new password.') +
+        `<form id="forgot-form" class="card editor" novalidate><div class="field"><label for="forgot-email">Email</label><input id="forgot-email" type="email" autocomplete="email" required maxlength="254"></div>
+        <div id="forgot-error" role="alert"></div><div class="actions"><button type="submit">Send reset link</button></div></form><p class="auth-switch"><a href="#account/login">Back to log in</a></p>`;
+      const form = host.querySelector('#forgot-form');
+      host.querySelector('#forgot-email').focus();
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const email = form.elements['forgot-email'].value.trim(), button = form.querySelector('button'); button.disabled = true;
+        const result = await request('/api/auth/forgot', { method: 'POST', body: { email } }).catch(() => null);
+        if (!result?.ok) { host.querySelector('#forgot-error').innerHTML = `<p class="notice error">${esc(result?.data?.error || 'Enter a valid email address.')}</p>`; button.disabled = false; return; }
+        host.innerHTML = head('Check your email', `If an account exists for ${email}, we sent a link to choose a new password. It works once and expires in 1 hour. Check your spam folder too.`) +
+          '<p class="auth-switch"><a href="#account/login">Back to log in</a> · <a href="#account/forgot">Send it again</a></p>';
+      });
+      return () => {};
+    }
     const signup = view === 'signup';
     host.innerHTML = head(signup ? 'Create your account' : 'Log in', signup ? 'Keep your bookmarks and research with you on any device, and unlock AI search and chat. Bookmarks you saved as a guest are added to your account.' : 'Welcome back. Your bookmarks will be right where you left them.') +
       `<form id="account-form" class="card editor" novalidate><div class="field"><label for="account-email">Email</label><input id="account-email" type="email" autocomplete="email" required maxlength="254"></div>
       <div class="field"><label for="account-password">Password <span class="muted">(8 or more characters)</span></label><input id="account-password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="8" maxlength="200"></div>
       <div id="account-error" role="alert"></div><div class="actions"><button type="submit" value="${signup ? 'signup' : 'login'}">${signup ? 'Create account' : 'Log in'}</button></div>
       ${signup ? `<p class="help">${state.verification ? 'We will email you a link to confirm your address. ' : ''}Do not reuse an important password on this prototype.</p>` : ''}</form>
-      <p class="auth-switch">${signup ? 'Already have an account? <a href="#account/login">Log in</a>' : 'New to HiveMind? <a href="#account/signup">Create an account</a>'} · <button type="button" class="link-button" data-account="guest">Continue as guest</button></p>`;
+      <p class="auth-switch">${signup ? 'Already have an account? <a href="#account/login">Log in</a>' : `New to HiveMind? <a href="#account/signup">Create an account</a>${state.email ? ' · <a href="#account/forgot">Forgot your password?</a>' : ''}`} · <button type="button" class="link-button" data-account="guest">Continue as guest</button></p>`;
     const form = host.querySelector('#account-form'), error = host.querySelector('#account-error');
     host.querySelector('#account-email').focus();
     const unverified = email => {
@@ -211,7 +254,7 @@
 
   listeners.add(drawSlot);
   root.HiveMindAccount = {
-    mergeRecords, queueSync, flushNow, init, mountAccount, mountVerify, request, logout, continueAsGuest, GUEST_KEY, ready: () => readyPromise,
+    mergeRecords, queueSync, flushNow, init, mountAccount, mountVerify, mountReset, request, logout, continueAsGuest, GUEST_KEY, ready: () => readyPromise,
     get user() { return state.user; }, get available() { return state.available; },
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); }
   };

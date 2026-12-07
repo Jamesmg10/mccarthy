@@ -2,12 +2,12 @@
     Email verification turns on automatically when an email provider is configured. */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { defaultStore } from '../lib/store.mjs';
-import { createMailer, verificationEmail } from '../lib/email.mjs';
+import { createMailer, resetEmail, verificationEmail } from '../lib/email.mjs';
 import { clearCookie, createToken, currentUserId, emailKey, hashPassword, json, normalizeEmail, readJson,
   guard, sameOrigin, secretConfigured, sessionCookie, validEmail, verifyPassword } from '../lib/session.mjs';
 
 const PASSWORD_MIN = 8, PASSWORD_MAX = 200;
-const TOKEN_TTL_MS = 24 * 60 * 60 * 1000, RESEND_COOLDOWN_MS = 60 * 1000, MAX_SENDS_PER_DAY = 5;
+const TOKEN_TTL_MS = 24 * 60 * 60 * 1000, RESET_TTL_MS = 60 * 60 * 1000, RESEND_COOLDOWN_MS = 60 * 1000, MAX_SENDS_PER_DAY = 5;
 // Used to spend comparable time when an email is unknown.
 const DUMMY = { salt: 'dummy-salt-value', hash: 'AAAA' };
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -18,21 +18,23 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
   const siteOrigin = request => (env.SITE_URL ? env.SITE_URL.replace(/\/+$/, '') : new URL(request.url).origin);
   const session = user => ({ 'Set-Cookie': sessionCookie(createToken(user.id, env.SESSION_SECRET)) });
 
-  /** Replaces any earlier link with a fresh single-use one and emails it. Returns whether an email went out. */
-  async function sendVerification(request, key, entry) {
-    const t = now(), data = entry.data, day = 24 * 60 * 60 * 1000;
-    const inWindow = data.verifyWindowStart && t - new Date(data.verifyWindowStart) < day;
-    const windowStart = inWindow ? data.verifyWindowStart : t.toISOString(), sends = inWindow ? data.verifySends || 0 : 0;
-    if (data.verifySentAt && t - new Date(data.verifySentAt) < RESEND_COOLDOWN_MS) return { sent: false, reason: 'cooldown' };
+  const KINDS = { verify: { ttl: TOKEN_TTL_MS, message: verificationEmail }, reset: { ttl: RESET_TTL_MS, message: resetEmail } };
+  /** Replaces any earlier link of this kind with a fresh single-use one and emails it. Returns whether an email went out. */
+  async function sendLink(kind, request, key, entry) {
+    const t = now(), data = entry.data, day = 24 * 60 * 60 * 1000, { ttl, message } = KINDS[kind];
+    const inWindow = data[`${kind}WindowStart`] && t - new Date(data[`${kind}WindowStart`]) < day;
+    const windowStart = inWindow ? data[`${kind}WindowStart`] : t.toISOString(), sends = inWindow ? data[`${kind}Sends`] || 0 : 0;
+    if (data[`${kind}SentAt`] && t - new Date(data[`${kind}SentAt`]) < RESEND_COOLDOWN_MS) return { sent: false, reason: 'cooldown' };
     if (sends >= MAX_SENDS_PER_DAY) return { sent: false, reason: 'limit' };
     const token = randomBytes(32).toString('base64url'), hash = sha256(token);
-    await store.write(`verify/${hash}`, { key, userId: data.id, expires: t.getTime() + TOKEN_TTL_MS });
-    const updated = { ...data, verifyHash: hash, verifySentAt: t.toISOString(), verifyWindowStart: windowStart, verifySends: sends + 1 };
-    if (!(await store.write(`users/${key}`, updated, { etag: entry.etag }))) { await store.remove(`verify/${hash}`); return { sent: false, reason: 'conflict' }; }
-    if (data.verifyHash) await store.remove(`verify/${data.verifyHash}`);
-    try { await mailer.send({ to: data.email, ...verificationEmail(`${siteOrigin(request)}/#verify/${token}`) }); return { sent: true }; }
+    await store.write(`${kind}/${hash}`, { key, userId: data.id, expires: t.getTime() + ttl });
+    const updated = { ...data, [`${kind}Hash`]: hash, [`${kind}SentAt`]: t.toISOString(), [`${kind}WindowStart`]: windowStart, [`${kind}Sends`]: sends + 1 };
+    if (!(await store.write(`users/${key}`, updated, { etag: entry.etag }))) { await store.remove(`${kind}/${hash}`); return { sent: false, reason: 'conflict' }; }
+    if (data[`${kind}Hash`]) await store.remove(`${kind}/${data[`${kind}Hash`]}`);
+    try { await mailer.send({ to: data.email, ...message(`${siteOrigin(request)}/#${kind}/${token}`) }); return { sent: true }; }
     catch { return { sent: false, reason: 'email' }; }
   }
+  const sendVerification = (request, key, entry) => sendLink('verify', request, key, entry);
 
   return guard(async function handler(request) {
     if (!secretConfigured(env)) return json(503, { error: 'Accounts are not configured on this site.' });
@@ -40,12 +42,12 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
     if (action === 'me' && request.method === 'GET') {
       const id = currentUserId(request, env);
       const user = id && (await store.read(`accounts/${id}`))?.data;
-      return json(200, { user: user ? publicUser(user) : null, verification: verificationRequired() });
+      return json(200, { user: user ? publicUser(user) : null, verification: verificationRequired(), email: mailer.configured });
     }
     if (request.method !== 'POST') return json(405, { error: 'POST required.' });
     if (!sameOrigin(request, env)) return json(403, { error: 'Origin not allowed.' });
     if (action === 'logout') return json(200, { ok: true }, { 'Set-Cookie': clearCookie() });
-    if (!['signup', 'login', 'verify', 'resend'].includes(action)) return json(404, { error: 'Unknown account action.' });
+    if (!['signup', 'login', 'verify', 'resend', 'forgot', 'reset'].includes(action)) return json(404, { error: 'Unknown account action.' });
     let body;
     try { body = await readJson(request, 4096); }
     catch (error) { return json(error.status || 400, { error: error.message }); }
@@ -64,9 +66,35 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
       return json(200, { user: publicUser(user) }, session(user));
     }
 
+    if (action === 'reset') {
+      const token = typeof body.token === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(body.token) ? body.token : '';
+      const invalid = () => json(400, { error: 'This reset link is invalid or has expired. Request a new one from the log in page.', code: 'invalid_token' });
+      if (!token) return invalid();
+      if (typeof body.password !== 'string' || body.password.length < PASSWORD_MIN || body.password.length > PASSWORD_MAX) {
+        return json(400, { error: `Password must be ${PASSWORD_MIN}–${PASSWORD_MAX} characters.` });
+      }
+      const tokenHash = sha256(token), record = (await store.read(`reset/${tokenHash}`))?.data;
+      if (!record || record.expires < now().getTime()) { if (record) await store.remove(`reset/${tokenHash}`); return invalid(); }
+      const entry = await store.read(`users/${record.key}`);
+      if (!entry || entry.data.id !== record.userId || entry.data.resetHash !== tokenHash) return invalid();
+      const { salt, hash } = await hashPassword(body.password);
+      // Following the emailed link also proves the address is theirs, so a waiting confirmation is completed too.
+      const user = { ...entry.data, salt, hash, resetHash: null, passwordChangedAt: now().toISOString(),
+        ...(entry.data.verified === false ? { verified: true, verifiedAt: now().toISOString(), verifyHash: null } : {}) };
+      if (!(await store.write(`users/${record.key}`, user, { etag: entry.etag }))) return json(409, { error: 'Please try the link again.' });
+      await store.remove(`reset/${tokenHash}`);
+      return json(200, { user: publicUser(user) }, session(user));
+    }
+
     const email = normalizeEmail(body.email);
     if (!validEmail(email)) return json(400, { error: 'Enter a valid email address.' });
     const key = emailKey(email);
+    if (action === 'forgot') {
+      // Same answer whether or not the address has an account, so this cannot be used to look people up.
+      const entry = await store.read(`users/${key}`);
+      if (entry && mailer.configured) await sendLink('reset', request, key, entry);
+      return json(200, { ok: true });
+    }
     if (action === 'resend') {
       // Same answer whether or not the address has an account, so this cannot be used to look people up.
       const entry = await store.read(`users/${key}`);

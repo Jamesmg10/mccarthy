@@ -1,75 +1,443 @@
 {
   "routes": [
-    { "id": "home", "hash": "#home", "label": "Search home" },
-    { "id": "library", "hash": "#library", "label": "My Bookmarks" },
-    { "id": "add", "hash": "#save", "label": "Add a bookmark" },
-    { "id": "import", "hash": "#import", "label": "Import bookmarks" },
-    { "id": "research", "hash": "#mind", "label": "My Research" },
-    { "id": "projects", "hash": "#mind/projects", "label": "Projects" },
-    { "id": "graph", "hash": "#graph", "label": "Knowledge graph" },
-    { "id": "login", "hash": "#account/login", "label": "Log in" },
-    { "id": "signup", "hash": "#account/signup", "label": "Create account" }
+    {
+      "id": "home",
+      "hash": "#home",
+      "label": "Search home"
+    },
+    {
+      "id": "library",
+      "hash": "#library",
+      "label": "My Bookmarks"
+    },
+    {
+      "id": "add",
+      "hash": "#save",
+      "label": "Add a bookmark"
+    },
+    {
+      "id": "import",
+      "hash": "#import",
+      "label": "Import bookmarks"
+    },
+    {
+      "id": "research",
+      "hash": "#mind",
+      "label": "My Research"
+    },
+    {
+      "id": "projects",
+      "hash": "#mind/projects",
+      "label": "Projects"
+    },
+    {
+      "id": "graph",
+      "hash": "#graph",
+      "label": "Knowledge graph"
+    },
+    {
+      "id": "login",
+      "hash": "#account/login",
+      "label": "Log in"
+    },
+    {
+      "id": "signup",
+      "hash": "#account/signup",
+      "label": "Create account"
+    }
   ],
   "entries": [
-    { "id": "what-is", "q": "What is HiveMind?", "keywords": ["hivemind", "hive", "mind", "purpose", "about", "what", "app", "does", "point"],
+    {
+      "id": "what-is",
+      "q": "What is HiveMind?",
+      "keywords": [
+        "hivemind",
+        "hive",
+        "mind",
+        "purpose",
+        "about",
+        "what",
+        "app",
+        "does",
+        "point"
+      ],
       "a": "HiveMind is a place to keep the links you care about and find them again by what you remember, not by their titles. You save a bookmark with a short note about why it mattered, then search by meaning, ask the AI assistant about your collection, organize bookmarks into research projects, and explore how everything connects in a knowledge graph.",
-      "go": ["add", "library"] },
-    { "id": "get-started", "q": "How do I get started?", "keywords": ["start", "started", "begin", "first", "tour", "use", "how", "new"],
+      "go": [
+        "add",
+        "library"
+      ]
+    },
+    {
+      "id": "get-started",
+      "q": "How do I get started?",
+      "keywords": [
+        "start",
+        "started",
+        "begin",
+        "first",
+        "tour",
+        "use",
+        "how",
+        "new"
+      ],
       "a": "Click + Add bookmark in the sidebar and paste a link. Only the link is required. For a quick tour, open Import and load the sample library of 36 bookmarks, or bring in your browser bookmarks. Then try searching from the home page, open the knowledge graph, and start a project in My Research.",
-      "go": ["add", "import", "home"] },
-    { "id": "add", "q": "How do I add a bookmark?", "keywords": ["add", "save", "new", "bookmark", "link", "url", "paste", "create"],
+      "go": [
+        "add",
+        "import",
+        "home"
+      ]
+    },
+    {
+      "id": "add",
+      "q": "How do I add a bookmark?",
+      "keywords": [
+        "add",
+        "save",
+        "new",
+        "bookmark",
+        "link",
+        "url",
+        "paste",
+        "create"
+      ],
       "a": "Click + Add bookmark in the sidebar, or paste a link into the search box on the home page. Only the link is required. If you are signed in, Fill in the rest for me reads the page and drafts a title, note, tags and collection that you can edit before saving.",
-      "go": ["add"] },
-    { "id": "import", "q": "Can I import my existing bookmarks?", "keywords": ["import", "upload", "csv", "json", "browser", "chrome", "safari", "firefox", "existing", "sample", "export", "file"],
+      "go": [
+        "add"
+      ]
+    },
+    {
+      "id": "import",
+      "q": "Can I import my existing bookmarks?",
+      "keywords": [
+        "import",
+        "upload",
+        "csv",
+        "json",
+        "browser",
+        "chrome",
+        "safari",
+        "firefox",
+        "existing",
+        "sample",
+        "export",
+        "file"
+      ],
       "a": "Yes. Open Import under My Bookmarks. You can load the sample library, upload a browser bookmarks export (HTML), a CSV with a url column, or a HiveMind JSON export, or paste a list of links. Links you already saved are skipped.",
-      "go": ["import"] },
-    { "id": "search", "q": "How does search work?", "keywords": ["search", "find", "look", "meaning", "remember", "retrieve", "query", "semantic"],
+      "go": [
+        "import"
+      ]
+    },
+    {
+      "id": "search",
+      "q": "How does search work?",
+      "keywords": [
+        "search",
+        "find",
+        "look",
+        "meaning",
+        "remember",
+        "retrieve",
+        "query",
+        "semantic"
+      ],
       "a": "Type what you remember into the search box, for example the article about how sleep helps memory. Guests get word matching on this device. Signed-in users also get AI search by meaning, which can find a bookmark even when you share no words with it.",
-      "go": ["home"] },
-    { "id": "ask-ai", "q": "What can Ask AI do?", "keywords": ["ask", "ai", "chat", "assistant", "bot", "help", "question", "questions"],
+      "go": [
+        "home"
+      ]
+    },
+    {
+      "id": "ask-ai",
+      "q": "What can Ask AI do?",
+      "keywords": [
+        "ask",
+        "ai",
+        "chat",
+        "assistant",
+        "bot",
+        "help",
+        "question",
+        "questions"
+      ],
       "a": "Ask AI is a chat assistant. It can explain how HiveMind works and where to find things. When you are signed in it can also answer questions about your own bookmarks and cite the ones its answer came from.",
-      "go": ["signup"] },
-    { "id": "account", "q": "Do I need an account?", "keywords": ["account", "login", "log", "signup", "sign", "register", "guest", "need", "required", "password", "email"],
+      "go": [
+        "signup"
+      ]
+    },
+    {
+      "id": "account",
+      "q": "Do I need an account?",
+      "keywords": [
+        "account",
+        "login",
+        "log",
+        "signup",
+        "sign",
+        "register",
+        "guest",
+        "need",
+        "required",
+        "password",
+        "email"
+      ],
       "a": "No. As a guest you can save, search and organize bookmarks, but they stay in this browser on this device only. An account keeps your bookmarks and research with you on any device, and turns on AI search, AI chat and link reading.",
-      "go": ["signup", "login"] },
-    { "id": "persistence", "q": "Will my bookmarks be there when I log back in?", "keywords": ["persist", "saved", "keep", "lost", "logout", "log", "back", "again", "device", "devices", "sync", "store", "stored", "disappear", "phone", "mobile", "another", "computer", "laptop", "across", "anywhere"],
+      "go": [
+        "signup",
+        "login"
+      ]
+    },
+    {
+      "id": "persistence",
+      "q": "Will my bookmarks be there when I log back in?",
+      "keywords": [
+        "persist",
+        "saved",
+        "keep",
+        "lost",
+        "logout",
+        "log",
+        "back",
+        "again",
+        "device",
+        "devices",
+        "sync",
+        "store",
+        "stored",
+        "disappear",
+        "phone",
+        "mobile",
+        "another",
+        "computer",
+        "laptop",
+        "across",
+        "anywhere"
+      ],
       "a": "With an account, yes. Your bookmarks and research are stored with your account. Logging out clears the copy in the browser, and logging in brings it back. As a guest they only live in this browser, so clearing browser data removes them.",
-      "go": ["signup"] },
-    { "id": "research", "q": "What is My Research?", "keywords": ["research", "project", "projects", "area", "areas", "resource", "resources", "organize", "organise", "second", "para"],
+      "go": [
+        "signup"
+      ]
+    },
+    {
+      "id": "research",
+      "q": "What is My Research?",
+      "keywords": [
+        "research",
+        "project",
+        "projects",
+        "area",
+        "areas",
+        "resource",
+        "resources",
+        "organize",
+        "organise",
+        "second",
+        "para"
+      ],
       "a": "My Research turns bookmarks into focused work. Create a project, add areas for the themes it needs to cover, and each area suggests matching bookmarks to gather as resources. When you are done with a resource, archive it. You can restore it later.",
-      "go": ["projects", "research"] },
-    { "id": "projects-how", "q": "How do I create a project and areas?", "keywords": ["project", "projects", "area", "areas", "create", "gather", "archive", "restore", "resources"],
+      "go": [
+        "projects",
+        "research"
+      ]
+    },
+    {
+      "id": "projects-how",
+      "q": "How do I create a project and areas?",
+      "keywords": [
+        "project",
+        "projects",
+        "area",
+        "areas",
+        "create",
+        "gather",
+        "archive",
+        "restore",
+        "resources"
+      ],
       "a": "Open My Research, then Projects, and choose Create a project. Give it a name and, if you like, a goal. Inside the project add an area, for example Policy options. The area suggests bookmarks; tick the ones that belong and add them. Use Archive selected when you are finished with a resource.",
-      "go": ["projects"] },
-    { "id": "graph", "q": "What is the knowledge graph?", "keywords": ["graph", "knowledge", "connections", "connected", "map", "network", "links", "thoughts", "visual"],
+      "go": [
+        "projects"
+      ]
+    },
+    {
+      "id": "graph",
+      "q": "What is the knowledge graph?",
+      "keywords": [
+        "graph",
+        "knowledge",
+        "connections",
+        "connected",
+        "map",
+        "network",
+        "links",
+        "thoughts",
+        "visual"
+      ],
       "a": "The knowledge graph, under My Thoughts, shows your bookmarks as dots connected by collections you set, shared tags and, when signed in, AI-suggested similarity. Drag, zoom, and click a dot to see why it connects. The Discover panel lists unexpected connections and gaps. AI-suggested links are ideas to explore, not proof that sources agree.",
-      "go": ["graph"] },
-    { "id": "connections", "q": "How does HiveMind connect my bookmarks?", "keywords": ["connect", "connection", "connections", "related", "relate", "similar", "similarity", "automatic", "automatically", "suggest", "suggested", "new"],
+      "go": [
+        "graph"
+      ]
+    },
+    {
+      "id": "connections",
+      "q": "How does HiveMind connect my bookmarks?",
+      "keywords": [
+        "connect",
+        "connection",
+        "connections",
+        "related",
+        "relate",
+        "similar",
+        "similarity",
+        "automatic",
+        "automatically",
+        "suggest",
+        "suggested",
+        "new"
+      ],
       "a": "When you are signed in and add a bookmark, AI compares it with the rest of your library and shows the closest matches on that bookmark's page, each with a one-sentence reason that is labeled AI-generated. Those matches also appear as dashed links in the knowledge graph. They are suggestions to explore, and the reason is based only on your notes and summaries.",
-      "go": ["graph", "library"] },
-    { "id": "summaries", "q": "Does HiveMind summarize articles?", "keywords": ["summary", "summaries", "summarize", "summarise", "article", "articles", "read", "reads", "tldr"],
+      "go": [
+        "graph",
+        "library"
+      ]
+    },
+    {
+      "id": "summaries",
+      "q": "Does HiveMind summarize articles?",
+      "keywords": [
+        "summary",
+        "summaries",
+        "summarize",
+        "summarise",
+        "article",
+        "articles",
+        "read",
+        "reads",
+        "tldr"
+      ],
       "a": "When you are signed in and use Fill in the rest for me on a link, AI reads the start of the page and writes a short summary, shown on the bookmark and when you select it in the knowledge graph. It is labeled AI-generated and can miss details, so open the original to check. Without an account, HiveMind does not summarize.",
-      "go": ["add"] },
-    { "id": "collections", "q": "What is a collection?", "keywords": ["collection", "collections", "label", "topic", "group", "category", "tag", "tags"],
+      "go": [
+        "add"
+      ]
+    },
+    {
+      "id": "collections",
+      "q": "What is a collection?",
+      "keywords": [
+        "collection",
+        "collections",
+        "label",
+        "topic",
+        "group",
+        "category",
+        "tag",
+        "tags"
+      ],
       "a": "A collection is a topic label on a bookmark, like Climate. Bookmarks in the same collection are connected in the graph. It is different from a research project, which is something you are working toward.",
-      "go": ["add"] },
-    { "id": "privacy", "q": "What data does the AI see?", "keywords": ["privacy", "private", "data", "secure", "safe", "openai", "sent", "send", "sensitive", "security"],
+      "go": [
+        "add"
+      ]
+    },
+    {
+      "id": "privacy",
+      "q": "What data does the AI see?",
+      "keywords": [
+        "privacy",
+        "private",
+        "data",
+        "secure",
+        "safe",
+        "openai",
+        "sent",
+        "send",
+        "sensitive",
+        "security"
+      ],
       "a": "Only when you are signed in and use AI features. Then your notes, titles, tags, collections and questions are sent to OpenAI through HiveMind's server, along with the text of a link if you ask it to be read. Do not save sensitive information. Guests send nothing to AI.",
-      "go": [] },
-    { "id": "edit", "q": "How do I edit a bookmark?", "keywords": ["edit", "change", "update", "rename", "fix", "modify"],
+      "go": []
+    },
+    {
+      "id": "edit",
+      "q": "How do I edit a bookmark?",
+      "keywords": [
+        "edit",
+        "change",
+        "update",
+        "rename",
+        "fix",
+        "modify"
+      ],
       "a": "Open the bookmark from My Bookmarks, then choose Edit Source on its details page.",
-      "go": ["library"] },
-    { "id": "delete", "q": "Can I delete a bookmark?", "keywords": ["delete", "remove", "erase", "trash"],
+      "go": [
+        "library"
+      ]
+    },
+    {
+      "id": "delete",
+      "q": "Can I delete a bookmark?",
+      "keywords": [
+        "delete",
+        "remove",
+        "erase",
+        "trash"
+      ],
       "a": "Not yet. In this prototype you can edit a bookmark, or remove it from a research area, but deleting bookmarks is not available.",
-      "go": [] },
-    { "id": "limits", "q": "Are there limits?", "keywords": ["limit", "limits", "maximum", "max", "many", "quota", "cost", "free", "allowance"],
+      "go": []
+    },
+    {
+      "id": "limits",
+      "q": "Are there limits?",
+      "keywords": [
+        "limit",
+        "limits",
+        "maximum",
+        "max",
+        "many",
+        "quota",
+        "cost",
+        "free",
+        "allowance"
+      ],
       "a": "A library holds up to 1,000 bookmarks, and the AI features look at the 300 most recent. Each person also has a daily AI allowance, so heavy use may pause AI until the next day.",
-      "go": [] },
-    { "id": "verify-email", "q": "Why do I need to confirm my email?", "keywords": ["confirm", "confirmation", "verify", "verification", "verified", "email", "inbox", "link", "spam", "expired", "resend"],
+      "go": []
+    },
+    {
+      "id": "verify-email",
+      "q": "Why do I need to confirm my email?",
+      "keywords": [
+        "confirm",
+        "confirmation",
+        "verify",
+        "verification",
+        "verified",
+        "email",
+        "inbox",
+        "link",
+        "spam",
+        "expired",
+        "resend"
+      ],
       "a": "When you create an account, HiveMind emails you a confirmation link so we know the address is yours. Open the link to finish and you are signed in. The link works once and expires after 24 hours. If it did not arrive, check your spam folder, then use Send the link again on the log in page. You can keep using HiveMind as a guest in the meantime.",
-      "go": ["login", "signup"] },
-    { "id": "reset", "q": "I forgot my password", "keywords": ["forgot", "forget", "reset", "password", "recover", "locked"],
-      "a": "Password reset is not available yet in this prototype. In the meantime you can create a new account with a different email.",
-      "go": ["signup"] }
+      "go": [
+        "login",
+        "signup"
+      ]
+    },
+    {
+      "id": "reset",
+      "q": "I forgot my password",
+      "keywords": [
+        "forgot",
+        "forget",
+        "reset",
+        "password",
+        "recover",
+        "locked",
+        "lost",
+        "change"
+      ],
+      "a": "On the log in page choose Forgot your password?, enter your email, and we will send you a link to pick a new one. The link works once and expires after an hour, and it signs you in when you finish. Check your spam folder if it does not arrive.",
+      "go": [
+        "login"
+      ]
+    }
   ]
 }

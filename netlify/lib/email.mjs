@@ -28,6 +28,12 @@ export function createMailer({ env = process.env, fetchImpl = globalThis.fetch }
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+export function resetEmail(link) {
+  const text = `Someone asked to reset the password for your HiveMind account.\n\nChoose a new password here:\n${link}\n\nThis link works once and expires in 1 hour. If you did not ask for this, you can ignore this message and your password will stay the same.`;
+  const html = `<p>Someone asked to reset the password for your HiveMind account.</p><p><a href="${escapeHtml(link)}">Choose a new password</a></p><p>This link works once and expires in 1 hour. If you did not ask for this, you can ignore this message and your password will stay the same.</p>`;
+  return { subject: 'Reset your HiveMind password', text, html };
+}
+
 export function verificationEmail(link) {
   const text = `Welcome to HiveMind.\n\nConfirm your email address to finish creating your account:\n${link}\n\nThis link works once and expires in 24 hours. If you did not sign up, you can ignore this message.`;
   const html = `<p>Welcome to HiveMind.</p><p>Confirm your email address to finish creating your account:</p><p><a href="${escapeHtml(link)}">Confirm my email</a></p><p>This link works once and expires in 24 hours. If you did not sign up, you can ignore this message.</p>`;
