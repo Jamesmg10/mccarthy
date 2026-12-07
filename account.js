@@ -142,22 +142,28 @@
 
   /** The page the emailed link opens. It confirms with a POST, so a mail scanner that only fetches the URL cannot use up the link. */
   async function mountVerify({ root: host, token }) {
-    host.innerHTML = '<div class="page-head"><div><h1>Confirming your email…</h1></div></div>';
+    host.innerHTML = '<div class="page-head"><div><h1>Confirm your email</h1></div></div>';
     let cancelled = false;
     await readyPromise;
     if (cancelled || !host.isConnected) return () => {};
     if (!state.available) { host.innerHTML = '<div class="page-head"><div><h1>Confirmation unavailable</h1><p>Accounts need the hosted site.</p></div></div>'; return () => {}; }
-    const result = await request('/api/auth/verify', { method: 'POST', body: { token } }).catch(() => null);
-    if (!host.isConnected) return () => {};
-    if (result?.ok) {
-      await adopt(result.data.user);
-      // No re-render here: the page would run again and try to reuse the single-use link.
-      host.innerHTML = '<div class="page-head"><div><h1>Email confirmed</h1><p>Your account is ready and you are signed in.</p></div></div><div class="actions"><a class="button" href="#home">Start searching</a></div>';
-    } else if (state.user) {
-      host.innerHTML = `<div class="page-head"><div><h1>You are already signed in</h1><p>This link was already used, so your email is confirmed.</p></div></div><div class="actions"><a class="button" href="#home">Start searching</a></div>`;
-    } else {
-      host.innerHTML = `<div class="page-head"><div><h1>This link did not work</h1><p>${esc(result?.data?.error || 'We could not confirm your email. Check your connection and try again.')}</p></div></div><div class="actions"><a class="button" href="#account/login">Log in to get a new link</a></div>`;
-    }
+    // Confirming takes a real button press. Mail-protection scanners that open links in a hidden browser
+    // would otherwise use up the single-use link before the person ever sees it.
+    host.innerHTML = '<div class="page-head"><div><h1>Confirm your email</h1><p>Press the button to finish creating your account.</p></div></div><div class="actions"><button type="button" id="confirm-email">Confirm my email</button></div><div id="confirm-status" role="status"></div>';
+    host.querySelector('#confirm-email').addEventListener('click', async event => {
+      event.currentTarget.disabled = true;
+      const result = await request('/api/auth/verify', { method: 'POST', body: { token } }).catch(() => null);
+      if (!host.isConnected) return;
+      if (result?.ok) {
+        await adopt(result.data.user);
+        // No re-render here: the page would run again and try to reuse the single-use link.
+        host.innerHTML = '<div class="page-head"><div><h1>Email confirmed</h1><p>Your account is ready and you are signed in.</p></div></div><div class="actions"><a class="button" href="#home">Start searching</a></div>';
+      } else if (state.user) {
+        host.innerHTML = '<div class="page-head"><div><h1>You are already signed in</h1><p>This link was already used, so your email is confirmed.</p></div></div><div class="actions"><a class="button" href="#home">Start searching</a></div>';
+      } else {
+        host.innerHTML = `<div class="page-head"><div><h1>This link did not work</h1><p>${esc(result?.data?.error || 'We could not confirm your email. Check your connection and try again.')}</p></div></div><div class="actions"><a class="button" href="#account/login">Log in to get a new link</a></div>`;
+      }
+    });
     return () => { cancelled = true; };
   }
 
