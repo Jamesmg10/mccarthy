@@ -44,6 +44,11 @@
       "id": "signup",
       "hash": "#account/signup",
       "label": "Create account"
+    },
+    {
+      "id": "tour",
+      "hash": "#tour",
+      "label": "Take the tour"
     }
   ],
   "entries": [
@@ -437,6 +442,28 @@
       "a": "On the log in page choose Forgot your password?, enter your email, and we will send you a link to pick a new one. The link works once and expires after an hour, and it signs you in when you finish. Check your spam folder if it does not arrive.",
       "go": [
         "login"
+      ]
+    },
+    {
+      "id": "tour",
+      "q": "Is there a tour or tutorial?",
+      "keywords": [
+        "tour",
+        "tutorial",
+        "walkthrough",
+        "onboarding",
+        "demo",
+        "orientation",
+        "show",
+        "around",
+        "learn",
+        "guide",
+        "introduction",
+        "intro"
+      ],
+      "a": "Yes. Choose Take a quick tour at the bottom of the sidebar, or use the button below. A spotlight walks you through search, adding a bookmark, My Bookmarks, My Research, My Thoughts, Ask AI and your account, about a minute in all. New accounts are offered the tour once.",
+      "go": [
+        "tour"
       ]
     }
   ]

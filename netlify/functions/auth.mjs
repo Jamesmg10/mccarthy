@@ -14,6 +14,8 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 export function createHandler({ env = process.env, store = defaultStore(), now = () => new Date(), mailer = createMailer({ env }) } = {}) {
   const publicUser = user => ({ id: user.id, email: user.email });
+  /** Whether the first-time tour is still waiting. Older accounts have no flag and are never offered it. */
+  const withTour = async user => ({ ...publicUser(user), tourPending: !!(await store.read(`accounts/${user.id}`))?.data?.tourPending });
   const verificationRequired = () => mailer.configured && env.REQUIRE_EMAIL_VERIFICATION !== 'false';
   const siteOrigin = request => (env.SITE_URL ? env.SITE_URL.replace(/\/+$/, '') : new URL(request.url).origin);
   const session = user => ({ 'Set-Cookie': sessionCookie(createToken(user.id, env.SESSION_SECRET)) });
@@ -42,15 +44,23 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
     if (action === 'me' && request.method === 'GET') {
       const id = currentUserId(request, env);
       const user = id && (await store.read(`accounts/${id}`))?.data;
-      return json(200, { user: user ? publicUser(user) : null, verification: verificationRequired(), email: mailer.configured });
+      return json(200, { user: user ? { ...publicUser(user), tourPending: !!user.tourPending } : null, verification: verificationRequired(), email: mailer.configured });
     }
     if (request.method !== 'POST') return json(405, { error: 'POST required.' });
     if (!sameOrigin(request, env)) return json(403, { error: 'Origin not allowed.' });
     if (action === 'logout') return json(200, { ok: true }, { 'Set-Cookie': clearCookie() });
-    if (!['signup', 'login', 'verify', 'resend', 'forgot', 'reset'].includes(action)) return json(404, { error: 'Unknown account action.' });
+    if (!['signup', 'login', 'verify', 'resend', 'forgot', 'reset', 'tour'].includes(action)) return json(404, { error: 'Unknown account action.' });
     let body;
     try { body = await readJson(request, 4096); }
     catch (error) { return json(error.status || 400, { error: error.message }); }
+
+    if (action === 'tour') {
+      const id = currentUserId(request, env);
+      if (!id) return json(401, { error: 'Log in first.' });
+      const entry = await store.read(`accounts/${id}`);
+      if (entry?.data?.tourPending) await store.write(`accounts/${id}`, { ...entry.data, tourPending: false }, { etag: entry.etag });
+      return json(200, { ok: true });
+    }
 
     if (action === 'verify') {
       const token = typeof body.token === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(body.token) ? body.token : '';
@@ -63,7 +73,7 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
       const user = { ...entry.data, verified: true, verifyHash: null, verifiedAt: now().toISOString() };
       if (!(await store.write(`users/${record.key}`, user, { etag: entry.etag }))) return json(409, { error: 'Please try the link again.' });
       await store.remove(`verify/${hash}`);
-      return json(200, { user: publicUser(user) }, session(user));
+      return json(200, { user: await withTour(user) }, session(user));
     }
 
     if (action === 'reset') {
@@ -83,7 +93,7 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
         ...(entry.data.verified === false ? { verified: true, verifiedAt: now().toISOString(), verifyHash: null } : {}) };
       if (!(await store.write(`users/${record.key}`, user, { etag: entry.etag }))) return json(409, { error: 'Please try the link again.' });
       await store.remove(`reset/${tokenHash}`);
-      return json(200, { user: publicUser(user) }, session(user));
+      return json(200, { user: await withTour(user) }, session(user));
     }
 
     const email = normalizeEmail(body.email);
@@ -113,8 +123,8 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
         const existing = (await store.read(`users/${key}`))?.data;
         return json(409, { error: 'An account with that email already exists. Log in instead.', ...(existing?.verified === false && verificationRequired() ? { code: 'unverified' } : {}) });
       }
-      await store.write(`accounts/${user.id}`, { id: user.id, email });
-      if (!verificationRequired()) return json(201, { user: publicUser(user) }, session(user));
+      await store.write(`accounts/${user.id}`, { id: user.id, email, tourPending: true });
+      if (!verificationRequired()) return json(201, { user: { ...publicUser(user), tourPending: true } }, session(user));
       const result = await sendVerification(request, key, await store.read(`users/${key}`));
       return json(201, { pendingVerification: true, email, emailSent: result.sent });
     }
@@ -125,7 +135,7 @@ export function createHandler({ env = process.env, store = defaultStore(), now =
     if (found.verified === false && verificationRequired()) {
       return json(403, { error: 'Please confirm your email first. Check your inbox for the link we sent.', code: 'unverified' });
     }
-    return json(200, { user: publicUser(found) }, session(found));
+    return json(200, { user: await withTour(found) }, session(found));
   });
 }
 export default createHandler();

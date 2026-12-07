@@ -197,6 +197,7 @@
       else if (page === 'save' || page === 'edit') editor(snapshot,page === 'edit' ? value : null,page === 'save' ? value : '');
       else if (page === 'details') details(snapshot.records,value,snapshot);
       else if (page === 'welcome') welcome();
+      else if (page === 'tour') { app.innerHTML = ''; setTimeout(() => window.HiveMindTour?.start(),0); }
       else if (page === 'account') cleanup = window.HiveMindAccount.mountAccount({root:app,view:value});
       else if (page === 'reset') { const stop = window.HiveMindAccount.mountReset({root:app,token:value}); cleanup = () => stop.then(fn => fn?.()); }
       else if (page === 'verify') { const stop = window.HiveMindAccount.mountVerify({root:app,token:value}); cleanup = () => stop.then(fn => fn?.()); }
@@ -213,9 +214,12 @@
         cleanup = window.mountKnowledgeGraph({records:snapshot.records,root:app.querySelector('#knowledge-workspace')});
       } else library(snapshot.records);
     } catch (error) { app.innerHTML = head('Library unavailable','Your stored data has not been cleared or replaced.',false) + `<p class="notice error" role="alert">${esc(error.message)}</p>`; }
+    // A brand-new account is asked once whether it wants a tour.
+    if (page === 'home' && window.HiveMindAccount?.user?.tourPending) window.HiveMindTour?.offer();
     savedNotice = '';
     app.focus({preventScroll:true});
   }
+  document.getElementById('tour-start')?.addEventListener('click',() => window.HiveMindTour?.start());
   document.querySelector('.skip-link').addEventListener('click',event => { event.preventDefault(); app.focus(); });
   document.getElementById('global-search').addEventListener('submit',event => {
     event.preventDefault(); const value = event.currentTarget.elements.namedItem('query').value;

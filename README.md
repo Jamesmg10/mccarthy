@@ -25,7 +25,10 @@ Status: code and offline tests complete; not yet verified on a live Netlify depl
   Create account or Continue as guest, plus a four-step graphic (Save, Retrieve, Organize, Explore).
   Signed-in users go straight to search. Logging out returns here. Guests see Create account and Log in
   buttons at the bottom of the sidebar.
-- **Ask HiveMind assistant:** explains what HiveMind is and how to use it, with buttons that open the
+- **Product tour:** a brand-new account is asked once, "Would you like a tour?". The tour spotlights seven
+  places (search, Add bookmark, My Bookmarks, My Research, My Thoughts, Ask AI, account) with Back, Next and
+  Skip. Either answer is remembered on the account, so it is not offered again. Anyone can replay it from
+  "Take a quick tour" in the sidebar or by asking the assistant.- **Ask HiveMind assistant:** explains what HiveMind is and how to use it, with buttons that open the
   right page. Guests get answers from a built-in guide (`app-guide.json`, no login or AI cost). Signed-in
   users get the AI chat, which uses the same guide plus their saved bookmarks. To change what the
   assistant knows about the app, edit `app-guide.json`.

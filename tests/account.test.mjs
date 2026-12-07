@@ -26,7 +26,7 @@ test('signup sets an HttpOnly signed cookie and never returns credentials', asyn
   const header = response.headers.get('set-cookie');
   assert.match(header, /HttpOnly/); assert.match(header, /Secure/); assert.match(header, /SameSite=Strict/);
   const body = await response.json();
-  assert.deepEqual(Object.keys(body.user).sort(), ['email', 'id']);
+  assert.deepEqual(Object.keys(body.user).sort(), ['email', 'id', 'tourPending']);
 });
 test('duplicate signup, wrong password and unknown email are rejected without detail', async () => {
   const ctx = setup(); await signup(ctx);
@@ -83,6 +83,21 @@ test('a storage failure returns a short message and never leaks internal details
   const cookie = `hm_session=${createToken('u1', env.SESSION_SECRET)}`;
   const got = await lib(new Request(`${ORIGIN}/api/library`, { headers: { cookie } }));
   assert.equal(got.status, 500); assert.ok(!/Blobs|Token|\/var\/task/.test(await got.text()));
+});
+test('a new account is offered the tour once, across logins, and older accounts never are', async () => {
+  const ctx = setup(); const first = await signup(ctx);
+  const me = async cookie => (await (await ctx.auth(new Request(`${ORIGIN}/api/auth/me`, { headers: { cookie } }))).json()).user;
+  assert.equal((await me(first.cookie)).tourPending, true);
+  const again = await ctx.auth(post('/api/auth/login', { email: 'a@example.com', password: 'correct horse' }));
+  assert.equal((await again.json()).user.tourPending, true);
+  assert.equal((await ctx.auth(post('/api/auth/tour', {}))).status, 401);
+  assert.equal((await ctx.auth(post('/api/auth/tour', {}, first.cookie))).status, 200);
+  assert.equal((await me(first.cookie)).tourPending, false);
+  const later = await ctx.auth(post('/api/auth/login', { email: 'a@example.com', password: 'correct horse' }));
+  assert.equal((await later.json()).user.tourPending, false);
+  const legacy = await signup(ctx, 'old@example.com'), id = (await (await ctx.auth(new Request(`${ORIGIN}/api/auth/me`, { headers: { cookie: legacy.cookie } }))).json()).user.id;
+  await ctx.store.write(`accounts/${id}`, { id, email: 'old@example.com' }, { etag: (await ctx.store.read(`accounts/${id}`)).etag });
+  assert.equal((await me(legacy.cookie)).tourPending, false);
 });
 test('accounts report unavailable when no session secret is configured', async () => {
   const handler = createAuth({ env: {}, store: createMemoryStore() });

@@ -101,6 +101,12 @@
     state.user = null; setSync('idle'); go('#welcome');
   }
   function go(hash) { if (root.location.hash === hash) rerender(); else root.location.hash = hash; }
+  /** Clears the first-time tour prompt for this account, here and on the server. */
+  async function markTourSeen() {
+    if (!state.user) return;
+    state.user.tourPending = false;
+    try { await request('/api/auth/tour', { method: 'POST', body: {} }); } catch { /* the prompt just shows again next time */ }
+  }
   function continueAsGuest() { go('#home'); }
   async function init() {
     try {
@@ -254,7 +260,7 @@
 
   listeners.add(drawSlot);
   root.HiveMindAccount = {
-    mergeRecords, queueSync, flushNow, init, mountAccount, mountVerify, mountReset, request, logout, continueAsGuest, ready: () => readyPromise,
+    mergeRecords, queueSync, flushNow, init, mountAccount, mountVerify, mountReset, request, logout, continueAsGuest, markTourSeen, ready: () => readyPromise,
     get user() { return state.user; }, get available() { return state.available; },
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); }
   };
